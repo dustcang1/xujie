@@ -11,7 +11,7 @@ if (-not $root) { $root = (Get-Location).Path }
 $verFile = Join-Path $root "version.js"
 $verText = [System.IO.File]::ReadAllText($verFile, [System.Text.Encoding]::UTF8)
 $version = "4.3"
-if ($verText -match 'version\s*=\s*["'']([^"'']+)["'']') {
+if ($verText -match '(?i)version\s*=\s*["'']?([^"'';\r\n\s]+)') {
     $version = $matches[1]
 }
 

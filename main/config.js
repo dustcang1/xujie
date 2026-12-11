@@ -1,7 +1,7 @@
 import { lib, game, ui, get, ai, _status } from "../../../noname.js";
 import { characterData } from "../character/characterData.js";
 import { update } from "../update.js";
-import { version as xuVersion } from "../version.js";
+import { VERSION as xuVersion } from "../version.js";
 import { openXuHotUpdater } from "./updater.js";
 
 const xuGroupOrder = ["wei", "shu", "wu", "qun", "jin", "shen", "devil"];

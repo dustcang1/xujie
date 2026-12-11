@@ -1,5 +1,5 @@
 import { lib, game, ui, get, _status } from "../../../noname.js";
-import { version as localVersion } from "../version.js";
+import { VERSION as localVersion } from "../version.js";
 
 const XU_EXT_DIR = "extension/虚界";
 const XU_UPDATE_SOURCES = [
