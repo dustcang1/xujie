@@ -474,3 +474,81 @@ export async function openXuHotUpdater() {
 	renderSourceTabs();
 	await runCheck();
 }
+
+export async function autoCheckXuHotUpdate() {
+	if (typeof window === "undefined" || window._xuAutoUpdateChecked) return;
+	window._xuAutoUpdateChecked = true;
+	try {
+		const localManifest = await fetchLocalManifest();
+		if (!localManifest) return;
+		const primary = getSavedSourceId();
+		const order = primary === "github" ? ["github", "gitcode"] : ["gitcode", "github"];
+		let remoteRes = null;
+		let usedSource = primary;
+		for (const sid of order) {
+			try {
+				remoteRes = await fetchRemoteManifest(sid);
+				usedSource = sid;
+				break;
+			} catch {}
+		}
+		if (!remoteRes?.manifest) return;
+
+		const remoteManifest = remoteRes.manifest;
+		const { changed, totalBytes } = diffManifests(localManifest, remoteManifest);
+		const curVer = String(localManifest.version || localVersion || "未知");
+		const newVer = String(remoteManifest.version || "未知");
+		if (!changed.length && curVer === newVer) return;
+
+		const updateStamp = `${newVer}@${remoteManifest.updatedAt || changed.length}`;
+		if (lib.config?.extension_虚界_ignoredUpdate === updateStamp) return;
+
+		// 若正在展示更新公告，等待公告关闭后再提示热更新，避免弹窗重叠
+		for (let i = 0; i < 60; i++) {
+			if (!document.getElementById("xu-changelog-overlay") && !document.getElementById("xu-updater-overlay")) break;
+			await new Promise(r => setTimeout(r, 500));
+		}
+		if (document.getElementById("xu-updater-overlay")) return;
+
+		const modal = createUpdaterModal();
+		modal.sourceBar.style.display = "none";
+		const group = XU_SOURCE_GROUPS[usedSource];
+		const notes = Array.isArray(remoteManifest.notes) ? remoteManifest.notes : [];
+		const notesHtml = notes.length
+			? `<div style="position:static;margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,0.06);border-left:2px solid #ffd700;">` +
+				`<div style="position:static;color:#ffd700;font-weight:bold;margin-bottom:4px;">更新内容</div>` +
+				notes.map(line => `<div style="position:static;margin:2px 0;">• ${line}</div>`).join("") +
+				`</div>`
+			: "";
+
+		modal.body.innerHTML =
+			`<div style="position:static;font-size:14px;color:#ffd700;font-weight:bold;margin-bottom:8px;">检测到「虚界」有可用热更新！</div>` +
+			`<div style="position:static;display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:6px;background:rgba(92,156,230,0.14);border:1px solid rgba(92,156,230,0.35);">` +
+			`<span style="position:static;">当前：<b style="position:static;color:#fff;">v${curVer}</b></span>` +
+			`<span style="position:static;color:#ffd700;">→</span>` +
+			`<span style="position:static;">最新：<b style="position:static;color:#67c26f;">v${newVer}</b></span>` +
+			`</div>` +
+			`<div style="position:static;margin-top:8px;font-size:12px;color:#ccc;">增量变更：<b style="position:static;color:#ffd700;">${changed.length}</b> 个文件（约 <b style="position:static;color:#ffd700;">${formatBytes(totalBytes)}</b>） · 来源：${group.label}</div>` +
+			notesHtml;
+
+		const ignoreBtn = makeBtn("忽略此次", "ghost");
+		ignoreBtn.addEventListener("click", () => {
+			if (typeof game.saveExtensionConfig === "function") {
+				game.saveExtensionConfig("虚界", "ignoredUpdate", updateStamp);
+			}
+			modal.close();
+		});
+		const laterBtn = makeBtn("稍后再说", "ghost");
+		laterBtn.addEventListener("click", modal.close);
+		const updateNowBtn = makeBtn("前往更新", "primary");
+		updateNowBtn.addEventListener("click", () => {
+			saveSourceId(usedSource);
+			modal.close();
+			openXuHotUpdater();
+		});
+
+		modal.footer.appendChild(ignoreBtn);
+		modal.footer.appendChild(laterBtn);
+		modal.footer.appendChild(updateNowBtn);
+	} catch {}
+}

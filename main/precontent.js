@@ -2,6 +2,7 @@ import { lib, game, ui, get, ai, _status } from "../../../noname.js";
 import { update } from "../update.js";
 import { pathUtils } from "./func/path.js";
 import { phaseControl } from "./func/phaseControl.js";
+import { autoCheckXuHotUpdate } from "./updater.js";
 
 export async function precontent(config, pack) {
 	lib.init.css(lib.assetURL + "extension/虚界", "extension");
@@ -190,6 +191,11 @@ export async function precontent(config, pack) {
 			setTimeout(showXuChangeLog, 300);
 		});
 	}
+
+	// 进游戏静默自动联网检测热更新（有新版或变更文件时弹窗提醒，无网/已是最新则静默不打扰）
+	lib.arenaReady.push(() => {
+		setTimeout(() => autoCheckXuHotUpdate(), 1800);
+	});
 
 	// 前缀（基础前缀 + 表驱动组合前缀）
 	const basePrefixes = {
