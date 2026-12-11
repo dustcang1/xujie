@@ -2,12 +2,18 @@ import { lib, game, ui, get, _status } from "../../../noname.js";
 import { version as localVersion } from "../version.js";
 
 const XU_EXT_DIR = "extension/虚界";
-const XU_UPDATE_BASES = [
-	"https://raw.gitcode.com/dustcang/xujie/raw/main",
-	"https://gitcode.com/dustcang/xujie/raw/main",
+const XU_UPDATE_SOURCES = [
+	{
+		name: "GitCode API",
+		buildUrl: (encodedPath, ts) => `https://api.gitcode.com/api/v5/repos/dustcang/xujie/raw/${encodedPath}?ref=main&t=${ts}`,
+	},
+	{
+		name: "GitCode Raw",
+		buildUrl: (encodedPath, ts) => `https://raw.gitcode.com/dustcang/xujie/raw/main/${encodedPath}?t=${ts}`,
+	},
 ];
 
-let activeBaseUrl = XU_UPDATE_BASES[0];
+let activeSourceIdx = 0;
 
 function encodeRelPath(relPath) {
 	return relPath
@@ -45,14 +51,15 @@ async function fetchWithTimeout(url, timeoutMs = 15000) {
 async function fetchRemoteManifest() {
 	let lastErr = null;
 	const ts = Date.now();
-	for (const base of XU_UPDATE_BASES) {
+	for (let i = 0; i < XU_UPDATE_SOURCES.length; i++) {
+		const src = XU_UPDATE_SOURCES[i];
 		try {
-			const resp = await fetchWithTimeout(`${base}/manifest.json?t=${ts}`, 12000);
+			const resp = await fetchWithTimeout(src.buildUrl("manifest.json", ts), 12000);
 			const data = await resp.json();
 			if (!data || typeof data !== "object" || !data.files) {
 				throw new Error("manifest.json 格式无效");
 			}
-			activeBaseUrl = base;
+			activeSourceIdx = i;
 			return data;
 		} catch (e) {
 			lastErr = e;
@@ -74,14 +81,15 @@ async function fetchLocalManifest() {
 
 async function downloadFileBytes(relPath) {
 	const encoded = encodeRelPath(relPath);
-	const bases = [activeBaseUrl, ...XU_UPDATE_BASES.filter(b => b !== activeBaseUrl)];
+	const order = [activeSourceIdx, ...XU_UPDATE_SOURCES.map((_, i) => i).filter(i => i !== activeSourceIdx)];
 	let lastErr = null;
 	for (let attempt = 0; attempt < 2; attempt++) {
-		for (const base of bases) {
+		for (const idx of order) {
+			const src = XU_UPDATE_SOURCES[idx];
 			try {
-				const resp = await fetchWithTimeout(`${base}/${encoded}?t=${Date.now()}`, 25000);
+				const resp = await fetchWithTimeout(src.buildUrl(encoded, Date.now()), 25000);
 				const buf = await resp.arrayBuffer();
-				activeBaseUrl = base;
+				activeSourceIdx = idx;
 				return new Uint8Array(buf);
 			} catch (e) {
 				lastErr = e;
