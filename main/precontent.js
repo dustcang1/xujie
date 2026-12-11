@@ -19,7 +19,6 @@ export async function precontent(config, pack) {
 	const changelogId = update.changelogId || lib.extensionPack?.虚界?.version || "4.3";
 	if (lib.config.extension_虚界_changelog != changelogId) {
 		const showXuChangeLog = () => {
-			if (!["identity", "versus"].includes(get.mode())) return;
 			if (lib.config.extension_虚界_changelog == changelogId) return;
 			if (document.getElementById("xu-changelog-overlay")) return;
 
