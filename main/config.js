@@ -140,17 +140,15 @@ function createXuInfoCard(title, bodyHtml) {
 }
 
 const xuUpdateBodyHtml =
-	`<div style="position:static;display:inline-block;padding:1px 8px;margin-bottom:6px;border-radius:4px;background:rgba(255,215,0,0.14);border:1px solid rgba(255,215,0,0.35);color:#ffd700;font-size:12px;">${update.date || "2026.12.10"}（适配 1.11.6.2）</div>` +
-	`<div style="position:static;margin:3px 0;"><span style="position:static;color:#67c26f;font-weight:bold;">新增武将：</span>虚刘协-南德忆见、虚谋张角-南德忆见、虚魔吕布-南德忆见、虚管辂-南德忆见、虚王弼-南德忆见、虚新邓艾-南德忆见、虚孙皎-此路不通、虚蒋钦-此路不通、虚新吕蒙-此路不通、虚新张角-此路不通、虚董昭-訾灵、虚程昱-訾灵、虚涂逖-訾灵、虚新神张角-訾灵、虚新诸葛诞-訾灵、虚荀攸-訾灵、虚新刘辩-Kim御马、虚曹丕-Kim御马、虚皇甫嵩-Kim御马</div>` +
-	`<div style="position:static;margin:3px 0;"><span style="position:static;color:#5c9ce6;font-weight:bold;">重做调整：</span>虚公孙康-鹡鸰，并完成全量技能异步化与联机适配</div>` +
-	`<div style="position:static;margin:3px 0;"><span style="position:static;color:#ff9c6e;font-weight:bold;">体验优化：</span>补齐多批武将语音、优化禁牌无懈跳过、扩展页折叠搜索版本切换与前缀自动推导</div>` +
-	`<div style="position:static;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.14);color:#bbb;font-size:12px;">进入「身份」或「对决」模式均可查看带武将立绘的完整更新公告；欢迎进群投稿。</div>`;
+	`<div style="position:static;display:inline-block;padding:1px 8px;margin-bottom:6px;border-radius:4px;background:rgba(255,215,0,0.14);border:1px solid rgba(255,215,0,0.35);color:#ffd700;font-size:12px;">v${xuVersion} · ${update.date || "2026.12.12"}（适配 1.11.6.2）</div>` +
+	(update.intro || []).map(line => `<div style="position:static;margin:3px 0;">• ${line}</div>`).join("") +
+	`<div style="position:static;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.14);color:#bbb;font-size:12px;">点击上方「在线热更新」可随时检查并同步最新版本；欢迎进群投稿。</div>`;
 
 const xuIntroBodyHtml =
 	`<div style="position:static;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:baseline;">` +
 	`<span style="position:static;color:#ffd700;font-weight:bold;">原 作 者</span><span style="position:static;">虚 <s style="color:#888;">（已死掉）</s></span>` +
 	`<span style="position:static;color:#ffd700;font-weight:bold;">接 任 者</span><span style="position:static;">袅袅（尚存活）</span>` +
-	`<span style="position:static;color:#ffd700;font-weight:bold;">扩展版本</span><span style="position:static;">v4.3</span>` +
+	`<span style="position:static;color:#ffd700;font-weight:bold;">扩展版本</span><span style="position:static;">v${xuVersion}</span>` +
 	`</div>` +
 	`<div style="position:static;margin-top:7px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.14);color:#ccc;font-size:12px;">支持联机（部分特殊技能可能不适配）；点击下方「武将版本切换」可随时检索并切换武将版本。</div>`;
 

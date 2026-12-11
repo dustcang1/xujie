@@ -17,13 +17,13 @@ export async function precontent(config, pack) {
 			console.error(error.message);
 		});
 
-	const changelogId = update.changelogId || lib.extensionPack?.虚界?.version || "4.3";
+	const changelogId = update.changelogId || lib.extensionPack?.虚界?.version || "4.31";
 	if (lib.config.extension_虚界_changelog != changelogId) {
 		const showXuChangeLog = () => {
 			if (lib.config.extension_虚界_changelog == changelogId) return;
 			if (document.getElementById("xu-changelog-overlay")) return;
 
-			const verText = lib.extensionPack?.虚界?.version || "4.3";
+			const verText = lib.extensionPack?.虚界?.version || "4.31";
 			const title = `虚界 ${verText} 更新内容${update.date ? `（${update.date}）` : ""}`;
 			const players = (update.player || []).filter(id => Boolean(lib.character?.[id]));
 
