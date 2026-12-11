@@ -133,8 +133,15 @@ async function downloadFileBytes(sourceId, state, relPath) {
 			try {
 				const resp = await fetchWithTimeout(node.buildUrl(encoded, Date.now()), 25000);
 				const buf = await resp.arrayBuffer();
+				// 校验 .js / .json 文件未被镜像返回 HTML 错误页
+				if (/\.(js|json)$/i.test(relPath) && buf.byteLength > 0) {
+					const head = new TextDecoder("utf-8").decode(buf.slice(0, 64)).trimStart().toLowerCase();
+					if (head.startsWith("<!doctype") || head.startsWith("<html")) {
+						throw new Error("返回内容为 HTML 页面，非目标文件");
+					}
+				}
 				state.activeNodeIdx = idx;
-				return new Uint8Array(buf);
+				return buf;
 			} catch (e) {
 				lastErr = e;
 			}
@@ -149,8 +156,15 @@ async function writeExtFile(relPath, data) {
 	const subDir = lastSlash >= 0 ? norm.slice(0, lastSlash) : "";
 	const fileName = lastSlash >= 0 ? norm.slice(lastSlash + 1) : norm;
 	const targetDir = subDir ? `${XU_EXT_DIR}/${subDir}` : XU_EXT_DIR;
+	const fullPath = `${XU_EXT_DIR}/${norm}`;
 	if (typeof game.promises?.ensureDirectory === "function") {
 		await game.promises.ensureDirectory(targetDir);
+	}
+	// 手机端 Cordova FileWriter 覆写短文件时不会自动截断尾部，先删旧文件再写入避免语法残留
+	if (lib.device && typeof game.promises?.removeFile === "function") {
+		try {
+			await game.promises.removeFile(fullPath);
+		} catch {}
 	}
 	await game.promises.writeFile(data, targetDir, fileName);
 }
@@ -428,8 +442,7 @@ export async function openXuHotUpdater() {
 					return;
 				}
 
-				const encoder = new TextEncoder();
-				await writeExtFile("manifest.json", encoder.encode(JSON.stringify(remoteManifest, null, 2)));
+				await writeExtFile("manifest.json", JSON.stringify(remoteManifest, null, 2));
 
 				modal.setBusy(false);
 				if (statusEl) {
