@@ -37,7 +37,7 @@ $allFiles = Get-ChildItem -Path $root -Recurse -File | Where-Object {
     $rel = $_.FullName.Substring($root.Length + 1).Replace("\", "/")
     if ($rel.StartsWith(".git/")) { return $false }
     if ($excludeNames -contains $_.Name) { return $false }
-    if ($_.Name.EndsWith(".bak") -or $_.Name.EndsWith(".ps1")) { return $false }
+    if ($_.Name.EndsWith(".bak") -or $_.Name.EndsWith(".ps1") -or $_.Name.EndsWith(".bat")) { return $false }
     return $true
 } | Sort-Object FullName
 
@@ -85,8 +85,11 @@ if ($Push) {
             & $gitExe remote add origin "https://gitcode.com/dustcang/xujie.git"
         }
         & $gitExe add -A
-        $msg = if ($Message) { $Message } else { "update v$version ($(Get-Date -Format 'yyyy-MM-dd HH:mm'))" }
-        & $gitExe commit -m $msg
+        $status = & $gitExe status --porcelain
+        if ($status) {
+            $msg = if ($Message) { $Message } else { "update v$version ($(Get-Date -Format 'yyyy-MM-dd HH:mm'))" }
+            & $gitExe commit -m $msg
+        }
         & $gitExe push -u origin main
     } finally {
         Pop-Location
