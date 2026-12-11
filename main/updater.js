@@ -2,18 +2,61 @@ import { lib, game, ui, get, _status } from "../../../noname.js";
 import { VERSION as localVersion } from "../version.js";
 
 const XU_EXT_DIR = "extension/虚界";
-const XU_UPDATE_SOURCES = [
-	{
-		name: "GitCode API",
-		buildUrl: (encodedPath, ts) => `https://api.gitcode.com/api/v5/repos/dustcang/xujie/raw/${encodedPath}?ref=main&t=${ts}`,
-	},
-	{
-		name: "GitCode Raw",
-		buildUrl: (encodedPath, ts) => `https://raw.gitcode.com/dustcang/xujie/raw/main/${encodedPath}?t=${ts}`,
-	},
-];
 
-let activeSourceIdx = 0;
+const XU_SOURCE_GROUPS = {
+	gitcode: {
+		id: "gitcode",
+		label: "GitCode（国内直连）",
+		repoHint: "dustcang/xujie",
+		nodes: [
+			{
+				name: "GitCode API",
+				buildUrl: (encodedPath, ts) => `https://api.gitcode.com/api/v5/repos/dustcang/xujie/raw/${encodedPath}?ref=main&t=${ts}`,
+			},
+			{
+				name: "GitCode Raw",
+				buildUrl: (encodedPath, ts) => `https://raw.gitcode.com/dustcang/xujie/raw/main/${encodedPath}?t=${ts}`,
+			},
+		],
+	},
+	github: {
+		id: "github",
+		label: "GitHub（镜像加速）",
+		repoHint: "dustcang1/xujie",
+		nodes: [
+			{
+				name: "gh-proxy",
+				buildUrl: (encodedPath, ts) =>
+					`https://gh-proxy.com/https://raw.githubusercontent.com/dustcang1/xujie/main/${encodedPath}?t=${ts}`,
+			},
+			{
+				name: "ghfast",
+				buildUrl: (encodedPath, ts) =>
+					`https://ghfast.top/https://raw.githubusercontent.com/dustcang1/xujie/main/${encodedPath}?t=${ts}`,
+			},
+			{
+				name: "jsDelivr",
+				buildUrl: (encodedPath, ts) => `https://fastly.jsdelivr.net/gh/dustcang1/xujie@main/${encodedPath}?t=${ts}`,
+			},
+			{
+				name: "GitHub 直连",
+				buildUrl: (encodedPath, ts) => `https://raw.githubusercontent.com/dustcang1/xujie/main/${encodedPath}?t=${ts}`,
+			},
+		],
+	},
+};
+
+function getSavedSourceId() {
+	const saved = lib.config?.extension_虚界_updateSource;
+	return saved && XU_SOURCE_GROUPS[saved] ? saved : "gitcode";
+}
+
+function saveSourceId(id) {
+	if (!XU_SOURCE_GROUPS[id]) return;
+	if (typeof game.saveExtensionConfig === "function") {
+		game.saveExtensionConfig("虚界", "updateSource", id);
+	}
+}
 
 function encodeRelPath(relPath) {
 	return relPath
@@ -48,19 +91,19 @@ async function fetchWithTimeout(url, timeoutMs = 15000) {
 	}
 }
 
-async function fetchRemoteManifest() {
+async function fetchRemoteManifest(sourceId) {
+	const group = XU_SOURCE_GROUPS[sourceId] || XU_SOURCE_GROUPS.gitcode;
 	let lastErr = null;
 	const ts = Date.now();
-	for (let i = 0; i < XU_UPDATE_SOURCES.length; i++) {
-		const src = XU_UPDATE_SOURCES[i];
+	for (let i = 0; i < group.nodes.length; i++) {
+		const node = group.nodes[i];
 		try {
-			const resp = await fetchWithTimeout(src.buildUrl("manifest.json", ts), 12000);
+			const resp = await fetchWithTimeout(node.buildUrl("manifest.json", ts), 12000);
 			const data = await resp.json();
 			if (!data || typeof data !== "object" || !data.files) {
 				throw new Error("manifest.json 格式无效");
 			}
-			activeSourceIdx = i;
-			return data;
+			return { manifest: data, activeNodeIdx: i, nodeName: node.name };
 		} catch (e) {
 			lastErr = e;
 		}
@@ -79,17 +122,18 @@ async function fetchLocalManifest() {
 	}
 }
 
-async function downloadFileBytes(relPath) {
+async function downloadFileBytes(sourceId, state, relPath) {
+	const group = XU_SOURCE_GROUPS[sourceId] || XU_SOURCE_GROUPS.gitcode;
 	const encoded = encodeRelPath(relPath);
-	const order = [activeSourceIdx, ...XU_UPDATE_SOURCES.map((_, i) => i).filter(i => i !== activeSourceIdx)];
+	const order = [state.activeNodeIdx, ...group.nodes.map((_, i) => i).filter(i => i !== state.activeNodeIdx)];
 	let lastErr = null;
 	for (let attempt = 0; attempt < 2; attempt++) {
 		for (const idx of order) {
-			const src = XU_UPDATE_SOURCES[idx];
+			const node = group.nodes[idx];
 			try {
-				const resp = await fetchWithTimeout(src.buildUrl(encoded, Date.now()), 25000);
+				const resp = await fetchWithTimeout(node.buildUrl(encoded, Date.now()), 25000);
 				const buf = await resp.arrayBuffer();
-				activeSourceIdx = idx;
+				state.activeNodeIdx = idx;
 				return new Uint8Array(buf);
 			} catch (e) {
 				lastErr = e;
@@ -128,6 +172,28 @@ function diffManifests(localManifest, remoteManifest) {
 	return { changed, totalBytes };
 }
 
+function makeBtn(text, variant = "ghost") {
+	const btn = document.createElement("button");
+	btn.type = "button";
+	btn.textContent = text;
+	const styles = {
+		primary: "background:rgba(76,175,80,0.88);border:1px solid rgba(129,212,132,0.9);color:#fff;font-weight:bold;",
+		gold: "background:rgba(255,179,0,0.85);border:1px solid rgba(255,215,0,0.95);color:#1a1400;font-weight:bold;",
+		ghost: "background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);color:#e6e6e6;",
+	};
+	btn.style.cssText = [
+		"position:static",
+		"padding:6px 14px",
+		"border-radius:6px",
+		"font-size:13px",
+		"cursor:pointer",
+		"font-family:yuanli,sans-serif",
+		"box-sizing:border-box",
+		styles[variant] || styles.ghost,
+	].join(";");
+	return btn;
+}
+
 function createUpdaterModal() {
 	const old = document.getElementById("xu-updater-overlay");
 	if (old) old.remove();
@@ -153,7 +219,7 @@ function createUpdaterModal() {
 		"position:static",
 		"display:flex",
 		"flex-direction:column",
-		"width:min(440px, 92vw)",
+		"width:min(450px, 92vw)",
 		"max-height:82vh",
 		"padding:16px",
 		"border-radius:12px",
@@ -172,6 +238,10 @@ function createUpdaterModal() {
 		`<span style="position:static;font-size:16px;font-weight:bold;color:#ffd700;">虚界 · 在线热更新</span>` +
 		`<span class="xu-upd-close" style="position:static;cursor:pointer;font-size:18px;line-height:1;padding:2px 6px;color:#bbb;">×</span>`;
 
+	const sourceBar = document.createElement("div");
+	sourceBar.style.cssText =
+		"position:static;display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-shrink:0;box-sizing:border-box;";
+
 	const body = document.createElement("div");
 	body.style.cssText =
 		"position:static;flex:1;min-height:0;overflow-y:auto;font-size:13px;line-height:1.6;color:#ddd;box-sizing:border-box;";
@@ -181,6 +251,7 @@ function createUpdaterModal() {
 		"position:static;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);flex-shrink:0;";
 
 	box.appendChild(header);
+	box.appendChild(sourceBar);
 	box.appendChild(body);
 	box.appendChild(footer);
 	overlay.appendChild(box);
@@ -197,168 +268,196 @@ function createUpdaterModal() {
 
 	return {
 		overlay,
+		sourceBar,
 		body,
 		footer,
 		close,
+		isBusy: () => busy,
 		setBusy(v) {
 			busy = Boolean(v);
 			if (closeBtn) closeBtn.style.opacity = busy ? "0.3" : "1";
+			sourceBar.style.pointerEvents = busy ? "none" : "auto";
+			sourceBar.style.opacity = busy ? "0.55" : "1";
 		},
 	};
 }
 
-function makeBtn(text, variant = "ghost") {
-	const btn = document.createElement("button");
-	btn.type = "button";
-	btn.textContent = text;
-	const styles = {
-		primary: "background:rgba(76,175,80,0.88);border:1px solid rgba(129,212,132,0.9);color:#fff;font-weight:bold;",
-		gold: "background:rgba(255,179,0,0.85);border:1px solid rgba(255,215,0,0.95);color:#1a1400;font-weight:bold;",
-		ghost: "background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.22);color:#e6e6e6;",
-	};
-	btn.style.cssText = [
-		"position:static",
-		"padding:6px 14px",
-		"border-radius:6px",
-		"font-size:13px",
-		"cursor:pointer",
-		"font-family:yuanli,sans-serif",
-		"box-sizing:border-box",
-		styles[variant] || styles.ghost,
-	].join(";");
-	return btn;
-}
-
 export async function openXuHotUpdater() {
 	const modal = createUpdaterModal();
-	modal.body.innerHTML = `<div style="position:static;padding:18px 0;text-align:center;color:#9cd1ff;">正在连接 GitCode 检查「虚界」最新版本...</div>`;
-	const cancelBtn = makeBtn("关闭", "ghost");
-	cancelBtn.addEventListener("click", modal.close);
-	modal.footer.appendChild(cancelBtn);
+	let currentSource = getSavedSourceId();
+	let checkSeq = 0;
 
-	try {
-		const [localManifest, remoteManifest] = await Promise.all([fetchLocalManifest(), fetchRemoteManifest()]);
-		const curVer = localManifest?.version || localVersion || "未知";
-		const newVer = remoteManifest.version || "未知";
-		const { changed, totalBytes } = diffManifests(localManifest, remoteManifest);
-		const notes = Array.isArray(remoteManifest.notes) ? remoteManifest.notes : [];
-
-		if (!changed.length && curVer === newVer) {
-			modal.body.innerHTML =
-				`<div style="position:static;padding:12px 0;text-align:center;">` +
-				`<div style="position:static;font-size:15px;color:#67c26f;font-weight:bold;margin-bottom:6px;">✓ 当前已是最新版本（v${curVer}）</div>` +
-				`<div style="position:static;font-size:12px;color:#aaa;">远端更新时间：${remoteManifest.updatedAt || "未知"}</div>` +
-				`</div>`;
-			return;
+	const renderSourceTabs = () => {
+		modal.sourceBar.innerHTML = "";
+		for (const group of Object.values(XU_SOURCE_GROUPS)) {
+			const active = group.id === currentSource;
+			const tab = document.createElement("button");
+			tab.type = "button";
+			tab.textContent = group.label;
+			tab.style.cssText = [
+				"position:static",
+				"flex:1",
+				"padding:6px 8px",
+				"border-radius:6px",
+				"font-size:12px",
+				"cursor:pointer",
+				"font-family:yuanli,sans-serif",
+				"box-sizing:border-box",
+				active
+					? "background:rgba(92,156,230,0.34);border:1px solid rgba(130,190,255,0.85);color:#fff;font-weight:bold;"
+					: "background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);color:#aaa;",
+			].join(";");
+			tab.addEventListener("click", () => {
+				if (modal.isBusy() || currentSource === group.id) return;
+				currentSource = group.id;
+				saveSourceId(currentSource);
+				renderSourceTabs();
+				runCheck();
+			});
+			modal.sourceBar.appendChild(tab);
 		}
+	};
 
-		const notesHtml = notes.length
-			? `<div style="position:static;margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,0.06);border-left:2px solid #ffd700;">` +
-				`<div style="position:static;color:#ffd700;font-weight:bold;margin-bottom:4px;">更新说明</div>` +
-				notes.map(line => `<div style="position:static;margin:2px 0;">• ${line}</div>`).join("") +
-				`</div>`
-			: "";
-
-		modal.body.innerHTML =
-			`<div style="position:static;display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:6px;background:rgba(92,156,230,0.14);border:1px solid rgba(92,156,230,0.35);">` +
-			`<span style="position:static;">当前：<b style="position:static;color:#fff;">v${curVer}</b></span>` +
-			`<span style="position:static;color:#ffd700;">→</span>` +
-			`<span style="position:static;">最新：<b style="position:static;color:#67c26f;">v${newVer}</b></span>` +
-			`</div>` +
-			`<div style="position:static;margin-top:8px;font-size:12px;color:#ccc;">增量变更：<b style="position:static;color:#ffd700;">${changed.length}</b> 个文件（约 <b style="position:static;color:#ffd700;">${formatBytes(totalBytes)}</b>）</div>` +
-			notesHtml;
-
+	const runCheck = async () => {
+		const mySeq = ++checkSeq;
+		const group = XU_SOURCE_GROUPS[currentSource];
+		modal.body.innerHTML = `<div style="position:static;padding:18px 0;text-align:center;color:#9cd1ff;">正在通过 ${group.label} 检查最新版本...</div>`;
 		modal.footer.innerHTML = "";
-		const closeBtn2 = makeBtn("暂不更新", "ghost");
-		closeBtn2.addEventListener("click", modal.close);
-		const startBtn = makeBtn("立即热更新", "primary");
-		modal.footer.appendChild(closeBtn2);
-		modal.footer.appendChild(startBtn);
+		const cancelBtn = makeBtn("关闭", "ghost");
+		cancelBtn.addEventListener("click", modal.close);
+		modal.footer.appendChild(cancelBtn);
 
-		startBtn.addEventListener("click", async () => {
-			modal.setBusy(true);
-			modal.footer.innerHTML = "";
-			modal.body.innerHTML =
-				`<div style="position:static;margin-bottom:8px;color:#9cd1ff;font-weight:bold;" id="xu-upd-status">准备下载更新...</div>` +
-				`<div style="position:static;width:100%;height:10px;border-radius:5px;background:rgba(255,255,255,0.12);overflow:hidden;">` +
-				`<div id="xu-upd-bar" style="position:static;width:0%;height:100%;background:linear-gradient(90deg,#4caf50,#ffd700);transition:width 0.15s ease;"></div>` +
-				`</div>` +
-				`<div id="xu-upd-file" style="position:static;margin-top:6px;font-size:12px;color:#aaa;word-break:break-all;"></div>`;
+		try {
+			const [localManifest, remoteRes] = await Promise.all([fetchLocalManifest(), fetchRemoteManifest(currentSource)]);
+			if (mySeq !== checkSeq || !document.getElementById("xu-updater-overlay")) return;
 
-			const statusEl = modal.body.querySelector("#xu-upd-status");
-			const barEl = modal.body.querySelector("#xu-upd-bar");
-			const fileEl = modal.body.querySelector("#xu-upd-file");
+			const remoteManifest = remoteRes.manifest;
+			const downloadState = { activeNodeIdx: remoteRes.activeNodeIdx };
+			const curVer = String(localManifest?.version || localVersion || "未知");
+			const newVer = String(remoteManifest.version || "未知");
+			const { changed, totalBytes } = diffManifests(localManifest, remoteManifest);
+			const notes = Array.isArray(remoteManifest.notes) ? remoteManifest.notes : [];
 
-			let done = 0;
-			const total = changed.length;
-			const queue = changed.slice();
-			const failed = [];
-
-			const worker = async () => {
-				while (queue.length) {
-					const item = queue.shift();
-					if (!item) break;
-					if (fileEl) fileEl.textContent = `正在同步：${item.path}`;
-					try {
-						const bytes = await downloadFileBytes(item.path);
-						await writeExtFile(item.path, bytes);
-						done++;
-						const pct = total ? Math.round((done / total) * 100) : 100;
-						if (statusEl) statusEl.textContent = `正在热更新（${done}/${total} · ${pct}%）`;
-						if (barEl) barEl.style.width = `${pct}%`;
-					} catch (err) {
-						failed.push({ path: item.path, err: err?.message || String(err) });
-					}
-				}
-			};
-
-			const concurrency = Math.min(4, Math.max(1, total));
-			await Promise.all(Array.from({ length: concurrency }, () => worker()));
-
-			if (failed.length) {
-				modal.setBusy(false);
-				if (statusEl) {
-					statusEl.style.color = "#ff7875";
-					statusEl.textContent = `部分文件更新失败（成功 ${done}/${total}，失败 ${failed.length}）`;
-				}
-				if (fileEl) {
-					fileEl.innerHTML = failed
-						.slice(0, 6)
-						.map(f => `<div style="position:static;color:#ff9c9c;">• ${f.path}（${f.err}）</div>`)
-						.join("");
-				}
-				const retryClose = makeBtn("关闭后重试", "ghost");
-				retryClose.addEventListener("click", modal.close);
-				modal.footer.appendChild(retryClose);
+			if (!changed.length && curVer === newVer) {
+				modal.body.innerHTML =
+					`<div style="position:static;padding:12px 0;text-align:center;">` +
+					`<div style="position:static;font-size:15px;color:#67c26f;font-weight:bold;margin-bottom:6px;">✓ 当前已是最新版本（v${curVer}）</div>` +
+					`<div style="position:static;font-size:12px;color:#aaa;">更新源：${group.label}（${remoteRes.nodeName}）<br>远端时间：${remoteManifest.updatedAt || "未知"}</div>` +
+					`</div>`;
 				return;
 			}
 
-			// 所有文件成功后最后写入 manifest.json，确保断点可续传
-			const encoder = new TextEncoder();
-			await writeExtFile("manifest.json", encoder.encode(JSON.stringify(remoteManifest, null, 2)));
+			const notesHtml = notes.length
+				? `<div style="position:static;margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,0.06);border-left:2px solid #ffd700;">` +
+					`<div style="position:static;color:#ffd700;font-weight:bold;margin-bottom:4px;">更新说明</div>` +
+					notes.map(line => `<div style="position:static;margin:2px 0;">• ${line}</div>`).join("") +
+					`</div>`
+				: "";
 
-			modal.setBusy(false);
-			if (statusEl) {
-				statusEl.style.color = "#67c26f";
-				statusEl.textContent = `✓ 热更新完成（v${newVer}，共更新 ${done} 个文件）`;
-			}
-			if (barEl) barEl.style.width = "100%";
-			if (fileEl) fileEl.textContent = "点击下方「立即重载」即可使新版本生效。";
+			modal.body.innerHTML =
+				`<div style="position:static;display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:6px;background:rgba(92,156,230,0.14);border:1px solid rgba(92,156,230,0.35);">` +
+				`<span style="position:static;">当前：<b style="position:static;color:#fff;">v${curVer}</b></span>` +
+				`<span style="position:static;color:#ffd700;">→</span>` +
+				`<span style="position:static;">最新：<b style="position:static;color:#67c26f;">v${newVer}</b></span>` +
+				`</div>` +
+				`<div style="position:static;margin-top:8px;font-size:12px;color:#ccc;">增量变更：<b style="position:static;color:#ffd700;">${changed.length}</b> 个文件（约 <b style="position:static;color:#ffd700;">${formatBytes(totalBytes)}</b>） · 节点：${remoteRes.nodeName}</div>` +
+				notesHtml;
 
-			const laterBtn = makeBtn("稍后手动重启", "ghost");
-			laterBtn.addEventListener("click", modal.close);
-			const reloadBtn = makeBtn("立即重载生效", "gold");
-			reloadBtn.addEventListener("click", () => {
-				modal.close();
-				game.reload();
+			modal.footer.innerHTML = "";
+			const closeBtn2 = makeBtn("暂不更新", "ghost");
+			closeBtn2.addEventListener("click", modal.close);
+			const startBtn = makeBtn("立即热更新", "primary");
+			modal.footer.appendChild(closeBtn2);
+			modal.footer.appendChild(startBtn);
+
+			startBtn.addEventListener("click", async () => {
+				modal.setBusy(true);
+				modal.footer.innerHTML = "";
+				modal.body.innerHTML =
+					`<div style="position:static;margin-bottom:8px;color:#9cd1ff;font-weight:bold;" id="xu-upd-status">准备下载更新...</div>` +
+					`<div style="position:static;width:100%;height:10px;border-radius:5px;background:rgba(255,255,255,0.12);overflow:hidden;">` +
+					`<div id="xu-upd-bar" style="position:static;width:0%;height:100%;background:linear-gradient(90deg,#4caf50,#ffd700);transition:width 0.15s ease;"></div>` +
+					`</div>` +
+					`<div id="xu-upd-file" style="position:static;margin-top:6px;font-size:12px;color:#aaa;word-break:break-all;"></div>`;
+
+				const statusEl = modal.body.querySelector("#xu-upd-status");
+				const barEl = modal.body.querySelector("#xu-upd-bar");
+				const fileEl = modal.body.querySelector("#xu-upd-file");
+
+				let done = 0;
+				const total = changed.length;
+				const queue = changed.slice();
+				const failed = [];
+
+				const worker = async () => {
+					while (queue.length) {
+						const item = queue.shift();
+						if (!item) break;
+						if (fileEl) fileEl.textContent = `正在同步：${item.path}`;
+						try {
+							const bytes = await downloadFileBytes(currentSource, downloadState, item.path);
+							await writeExtFile(item.path, bytes);
+							done++;
+							const pct = total ? Math.round((done / total) * 100) : 100;
+							if (statusEl) statusEl.textContent = `正在热更新（${done}/${total} · ${pct}%）`;
+							if (barEl) barEl.style.width = `${pct}%`;
+						} catch (err) {
+							failed.push({ path: item.path, err: err?.message || String(err) });
+						}
+					}
+				};
+
+				const concurrency = Math.min(4, Math.max(1, total));
+				await Promise.all(Array.from({ length: concurrency }, () => worker()));
+
+				if (failed.length) {
+					modal.setBusy(false);
+					if (statusEl) {
+						statusEl.style.color = "#ff7875";
+						statusEl.textContent = `部分文件更新失败（成功 ${done}/${total}，失败 ${failed.length}）`;
+					}
+					if (fileEl) {
+						fileEl.innerHTML = failed
+							.slice(0, 6)
+							.map(f => `<div style="position:static;color:#ff9c9c;">• ${f.path}（${f.err}）</div>`)
+							.join("");
+					}
+					const retryBtn = makeBtn("切源或重试", "ghost");
+					retryBtn.addEventListener("click", runCheck);
+					modal.footer.appendChild(retryBtn);
+					return;
+				}
+
+				const encoder = new TextEncoder();
+				await writeExtFile("manifest.json", encoder.encode(JSON.stringify(remoteManifest, null, 2)));
+
+				modal.setBusy(false);
+				if (statusEl) {
+					statusEl.style.color = "#67c26f";
+					statusEl.textContent = `✓ 热更新完成（v${newVer}，共更新 ${done} 个文件）`;
+				}
+				if (barEl) barEl.style.width = "100%";
+				if (fileEl) fileEl.textContent = "点击下方「立即重载生效」即可使用新版本。";
+
+				const laterBtn = makeBtn("稍后手动重启", "ghost");
+				laterBtn.addEventListener("click", modal.close);
+				const reloadBtn = makeBtn("立即重载生效", "gold");
+				reloadBtn.addEventListener("click", () => {
+					modal.close();
+					game.reload();
+				});
+				modal.footer.appendChild(laterBtn);
+				modal.footer.appendChild(reloadBtn);
 			});
-			modal.footer.appendChild(laterBtn);
-			modal.footer.appendChild(reloadBtn);
-		});
-	} catch (e) {
-		modal.setBusy(false);
-		modal.body.innerHTML =
-			`<div style="position:static;padding:10px 0;color:#ff8a80;">检查更新失败：${e?.message || e}</div>` +
-			`<div style="position:static;font-size:12px;color:#aaa;">请确认网络畅通，且 GitCode 仓库（dustcang/xujie）已上传 manifest.json。</div>`;
-	}
+		} catch (e) {
+			if (mySeq !== checkSeq || !document.getElementById("xu-updater-overlay")) return;
+			modal.setBusy(false);
+			modal.body.innerHTML =
+				`<div style="position:static;padding:10px 0;color:#ff8a80;">检查更新失败（${group.label}）：${e?.message || e}</div>` +
+				`<div style="position:static;font-size:12px;color:#aaa;">可点击上方切换另一个更新源重试，或确认仓库（${group.repoHint}）已上传 manifest.json。</div>`;
+		}
+	};
+
+	renderSourceTabs();
+	await runCheck();
 }

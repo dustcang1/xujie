@@ -84,13 +84,20 @@ if ($Push) {
             & $gitExe init -b main
             & $gitExe remote add origin "https://gitcode.com/dustcang/xujie.git"
         }
+        $remotes = & $gitExe remote
+        if ($remotes -notcontains "github") {
+            & $gitExe remote add github "https://github.com/dustcang1/xujie.git"
+        }
         & $gitExe add -A
         $status = & $gitExe status --porcelain
         if ($status) {
             $msg = if ($Message) { $Message } else { "update v$version ($(Get-Date -Format 'yyyy-MM-dd HH:mm'))" }
             & $gitExe commit -m $msg
         }
+        Write-Host ">>> 正在推送到 GitCode (origin)..." -ForegroundColor Cyan
         & $gitExe push -u origin main
+        Write-Host ">>> 正在推送到 GitHub (github)..." -ForegroundColor Cyan
+        & $gitExe push -u github main
     } finally {
         Pop-Location
     }
