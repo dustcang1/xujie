@@ -25,6 +25,10 @@ const XU_SOURCE_GROUPS = {
 		repoHint: "dustcang1/xujie",
 		nodes: [
 			{
+				name: "jsDelivr",
+				buildUrl: (encodedPath, ts) => `https://fastly.jsdelivr.net/gh/dustcang1/xujie@main/${encodedPath}?t=${ts}`,
+			},
+			{
 				name: "gh-proxy",
 				buildUrl: (encodedPath, ts) =>
 					`https://gh-proxy.com/https://raw.githubusercontent.com/dustcang1/xujie/main/${encodedPath}?t=${ts}`,
@@ -33,10 +37,6 @@ const XU_SOURCE_GROUPS = {
 				name: "ghfast",
 				buildUrl: (encodedPath, ts) =>
 					`https://ghfast.top/https://raw.githubusercontent.com/dustcang1/xujie/main/${encodedPath}?t=${ts}`,
-			},
-			{
-				name: "jsDelivr",
-				buildUrl: (encodedPath, ts) => `https://fastly.jsdelivr.net/gh/dustcang1/xujie@main/${encodedPath}?t=${ts}`,
 			},
 			{
 				name: "GitHub 直连",
