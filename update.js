@@ -1,5 +1,5 @@
 export let update = {
-	changelogId: "4.31-20261212",
+	changelogId: "4.32-20261212",
 	date: "2026.12.12",
 	intro: [
 		"适配无名杀版本：1.11.6.2",

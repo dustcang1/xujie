@@ -1,7 +1,7 @@
 {
-    "version":  "4.31",
-    "changelogId":  "4.31-20261212",
-    "updatedAt":  "2026-12-12 11:38:50",
+    "version":  "4.32",
+    "changelogId":  "4.32-20261212",
+    "updatedAt":  "2026-12-12 11:46:30",
     "notes":  [
                   "适配无名杀版本：1.11.6.2",
                   "魔势力上线：虚吕布升级为魔势力「虚魔吕布」并新增独立魔势力分包与统计，【戾武】新增完全体（全场最低体力视为拥有【渴血】及🩸流血状态），修正【利往】仅在使用时机生效",
@@ -2624,7 +2624,7 @@
                                                     },
                   "info.json":  {
                                     "size":  1072,
-                                    "hash":  "3dc555a6580d"
+                                    "hash":  "4c85b0f3fd4f"
                                 },
                   "LICENSE":  {
                                   "size":  35147,
@@ -2664,7 +2664,7 @@
                                    },
                   "main/precontent.js":  {
                                              "size":  9173,
-                                             "hash":  "cf4fb3042914"
+                                             "hash":  "ff7f2638eefb"
                                          },
                   "main/prepare.js":  {
                                           "size":  109,
@@ -2680,11 +2680,11 @@
                                 },
                   "update.js":  {
                                     "size":  924,
-                                    "hash":  "a26f433158d6"
+                                    "hash":  "7e97d8101fc3"
                                 },
                   "version.js":  {
                                      "size":  26,
-                                     "hash":  "821e519b7e5b"
+                                     "hash":  "be2c31d76cfe"
                                  }
               }
 }
