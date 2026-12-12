@@ -53,7 +53,6 @@ let block = {
 	xu_dengai: "设计：訾灵",
 	xu_sp_menghuo: "设计：訾灵",
 	xu_shen_zhugeliang: "设计：南德忆见",
-	xu_lvmeng: "设计：南德忆见",
 	xu_jiaxu: "设计：訾灵",
 	xu_zhugezhan: "设计：訾灵",
 

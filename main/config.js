@@ -1,5 +1,7 @@
 import { lib, game, ui, get, ai, _status } from "../../../noname.js";
 import { characterData } from "../character/characterData.js";
+import { characterIntro } from "../character/characterIntro.js";
+import { translate } from "../character/translate.js";
 import { update } from "../update.js";
 import { VERSION as xuVersion } from "../version.js";
 import { openXuHotUpdater } from "./updater.js";
@@ -28,7 +30,7 @@ function getXuCharStats() {
 		total: entries.length,
 		items: ordered.map(g => ({
 			key: g,
-			label: xuGroupMeta[g]?.label || lib.translate[g] || g,
+			label: xuGroupMeta[g]?.label || lib.translate?.[g] || g,
 			color: xuGroupMeta[g]?.color || "#ff9c6e",
 			count: counts[g] || 0,
 		})),
@@ -152,7 +154,293 @@ const xuIntroBodyHtml =
 	`</div>` +
 	`<div style="position:static;margin-top:7px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.14);color:#ccc;font-size:12px;">支持联机（部分特殊技能可能不适配）；点击下方「武将版本切换」可随时检索并切换武将版本。</div>`;
 
+function getXuDesignerCredits() {
+	const introMap = lib.characterIntro || characterIntro || {};
+	const byDesigner = {};
+	const re = /(?:设计|作者)[：:]?\s*([^\r\n，,；;]+)/;
+	for (const id of Object.keys(characterData)) {
+		const intro = introMap[id];
+		if (!intro) continue;
+		const match = String(intro).match(re);
+		const designer = match ? match[1].split("<")[0].trim() : "";
+		if (!designer) continue;
+		if (!byDesigner[designer]) byDesigner[designer] = [];
+		byDesigner[designer].push({
+			id,
+			name: lib.translate?.[id] || translate?.[id] || id,
+			group: characterData[id]?.group || "qun",
+		});
+	}
+	return Object.entries(byDesigner)
+		.map(([designer, chars]) => ({ designer, chars }))
+		.sort((a, b) => b.chars.length - a.chars.length || a.designer.localeCompare(b.designer, "zh-Hans-CN"));
+}
+
+function buildXuDesignerCharsHtml(chars) {
+	return (
+		`<div style="position:static;display:flex;flex-wrap:wrap;gap:5px;box-sizing:border-box;">` +
+		chars
+			.map(c => {
+				const meta = xuGroupMeta[c.group] || { label: lib.translate?.[c.group] || c.group, color: "#ff9c6e" };
+				return (
+					`<span style="position:static;display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:4px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);font-size:12px;line-height:1.4;box-sizing:border-box;">` +
+					`<span style="position:static;color:${meta.color};font-weight:bold;font-size:11px;">${meta.label}</span>` +
+					`<span style="position:static;color:#f4f4f4;">${c.name}</span>` +
+					`</span>`
+				);
+			})
+			.join("") +
+		`</div>`
+	);
+}
+
+let xuDesignerTipHideTimer = null;
+
+function cancelHideXuDesignerTip() {
+	if (xuDesignerTipHideTimer) {
+		clearTimeout(xuDesignerTipHideTimer);
+		xuDesignerTipHideTimer = null;
+	}
+}
+
+function hideXuDesignerTip() {
+	cancelHideXuDesignerTip();
+	const old = document.getElementById("xu-designer-chars-tooltip");
+	if (old) old.remove();
+}
+
+function scheduleHideXuDesignerTip() {
+	cancelHideXuDesignerTip();
+	xuDesignerTipHideTimer = setTimeout(() => {
+		xuDesignerTipHideTimer = null;
+		const old = document.getElementById("xu-designer-chars-tooltip");
+		if (old) old.remove();
+	}, 240);
+}
+
+function showXuDesignerTip(anchor, entry) {
+	hideXuDesignerTip();
+	const rect = anchor.getBoundingClientRect();
+	const rightSpace = window.innerWidth - rect.right - 16;
+	const leftSpace = rect.left - 16;
+	const bestSideSpace = Math.max(rightSpace, leftSpace);
+	if (isXuCompactLayout() || bestSideSpace < 220) return;
+
+	const tipWidth = Math.min(360, Math.floor(bestSideSpace));
+	const tip = document.createElement("div");
+	tip.id = "xu-designer-chars-tooltip";
+	tip.style.cssText = [
+		"position:fixed",
+		"z-index:999999",
+		"pointer-events:auto",
+		"box-sizing:border-box",
+		"display:flex",
+		"flex-direction:column",
+		`width:${tipWidth}px`,
+		"max-height:72vh",
+		"overflow:hidden",
+		"padding:10px 12px",
+		"border-radius:8px",
+		"background:rgba(18, 22, 30, 0.96)",
+		"border:1px solid rgba(255, 215, 0, 0.5)",
+		"box-shadow:0 8px 26px rgba(0, 0, 0, 0.72)",
+		"color:#ececec",
+		"font-family:yuanli,sans-serif",
+		"font-size:13px",
+		"line-height:1.5",
+		"text-align:left",
+		"backdrop-filter:blur(6px)",
+	].join(";");
+	tip.addEventListener("mouseenter", cancelHideXuDesignerTip);
+	tip.addEventListener("mouseleave", scheduleHideXuDesignerTip);
+	tip.addEventListener("click", e => e.stopPropagation());
+	tip.addEventListener("wheel", e => e.stopPropagation(), { passive: true });
+
+	tip.innerHTML =
+		`<div style="position:static;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid rgba(255,215,0,0.28);">` +
+		`<span style="position:static;color:#ffd700;font-weight:bold;font-size:14px;">@${entry.designer} · 设计武将（${entry.chars.length}名）</span>` +
+		`<span class="xu-designer-close" style="position:static;cursor:pointer;font-size:15px;line-height:1;padding:0 3px;color:#bbb;">×</span>` +
+		`</div>` +
+		`<div style="position:static;flex:1;min-height:0;overflow-y:auto;padding-right:2px;overscroll-behavior:contain;box-sizing:border-box;">${buildXuDesignerCharsHtml(entry.chars)}</div>`;
+	const closeBtn = tip.querySelector(".xu-designer-close");
+	if (closeBtn) closeBtn.addEventListener("click", hideXuDesignerTip);
+	document.body.appendChild(tip);
+
+	const tipRect = tip.getBoundingClientRect();
+	const left = rightSpace >= leftSpace ? rect.right + 6 : Math.max(10, rect.left - tipRect.width - 6);
+	let top = rect.top + rect.height / 2 - tipRect.height / 2;
+	if (top + tipRect.height > window.innerHeight - 10) {
+		top = window.innerHeight - tipRect.height - 10;
+	}
+	if (top < 10) top = 10;
+	tip.style.left = `${left}px`;
+	tip.style.top = `${top}px`;
+}
+
+function createXuCreditsCard() {
+	const card = document.createElement("div");
+	card.style.cssText = [
+		"position:static",
+		"display:block",
+		"width:100%",
+		"box-sizing:border-box",
+		"margin:6px 0 10px 0",
+		"padding:10px 12px",
+		"border-radius:8px",
+		"background:rgba(18, 22, 30, 0.78)",
+		"border:1px solid rgba(255, 215, 0, 0.35)",
+		"box-shadow:0 4px 14px rgba(0, 0, 0, 0.35)",
+		"color:#e8e8e8",
+		"font-family:yuanli,sans-serif",
+		"font-size:13px",
+		"line-height:1.6",
+		"text-align:left",
+	].join(";");
+	card.addEventListener("click", e => e.stopPropagation());
+
+	const compact = isXuCompactLayout();
+	const header = document.createElement("div");
+	header.style.cssText =
+		"position:static;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid rgba(255,215,0,0.22);box-sizing:border-box;";
+	header.innerHTML =
+		`<span style="position:static;font-size:13px;font-weight:bold;color:#ffd700;">鸣谢名单</span>` +
+		`<span style="position:static;font-size:11px;color:#aaa;">${compact ? "点击设计者查看武将" : "鼠标悬浮查看设计武将"}</span>`;
+	card.appendChild(header);
+
+	const artRow = document.createElement("div");
+	artRow.style.cssText = [
+		"position:static",
+		"padding:6px 8px",
+		"margin-bottom:8px",
+		"border-radius:5px",
+		"background:rgba(92, 156, 230, 0.14)",
+		"border-left:3px solid #5c9ce6",
+		"color:#eef6ff",
+		"box-sizing:border-box",
+	].join(";");
+	artRow.innerHTML = `鸣谢：<span style="position:static;color:#8cc4ff;font-weight:bold;">@www</span> 为本扩展提供的露头素材`;
+	card.appendChild(artRow);
+
+	const listWrap = document.createElement("div");
+	listWrap.style.cssText = "position:static;display:flex;flex-direction:column;gap:5px;box-sizing:border-box;";
+
+	const credits = getXuDesignerCredits();
+	let openedDesigner = null;
+	let openedInlineBox = null;
+	let openedTag = null;
+	const closeInline = () => {
+		if (openedInlineBox && openedInlineBox.parentNode) {
+			openedInlineBox.parentNode.removeChild(openedInlineBox);
+		}
+		if (openedTag) openedTag.textContent = "查看 ▾";
+		openedDesigner = null;
+		openedInlineBox = null;
+		openedTag = null;
+	};
+
+	for (const entry of credits) {
+		const itemWrap = document.createElement("div");
+		itemWrap.style.cssText = "position:static;display:flex;flex-direction:column;gap:4px;box-sizing:border-box;";
+
+		const row = document.createElement("div");
+		row.style.cssText = [
+			"position:static",
+			"display:flex",
+			"align-items:center",
+			"justify-content:space-between",
+			"gap:6px",
+			"padding:5px 8px",
+			"border-radius:5px",
+			"background:rgba(255, 255, 255, 0.05)",
+			"border:1px solid rgba(255, 255, 255, 0.08)",
+			"cursor:pointer",
+			"box-sizing:border-box",
+		].join(";");
+
+		const textSpan = document.createElement("span");
+		textSpan.style.cssText = "position:static;color:#ececec;line-height:1.5;";
+		textSpan.innerHTML =
+			`鸣谢：<span style="position:static;color:#ffd700;font-weight:bold;border-bottom:1px dashed rgba(255,215,0,0.65);padding:0 2px;">@${entry.designer}</span> ` +
+			`为本扩展设计的 <span style="position:static;color:#ffd700;font-weight:bold;">${entry.chars.length}</span> 个将`;
+
+		const toggleTag = document.createElement("span");
+		toggleTag.style.cssText =
+			"position:static;flex-shrink:0;font-size:11px;padding:1px 6px;border-radius:4px;background:rgba(255,215,0,0.14);border:1px solid rgba(255,215,0,0.32);color:#ffd700;white-space:nowrap;";
+		toggleTag.textContent = "查看 ▾";
+		if (!compact) {
+			toggleTag.style.display = "none";
+		}
+
+		row.appendChild(textSpan);
+		row.appendChild(toggleTag);
+
+		const toggleInline = () => {
+			if (openedDesigner === entry.designer) {
+				closeInline();
+				return;
+			}
+			closeInline();
+			const inlineBox = document.createElement("div");
+			inlineBox.style.cssText = [
+				"position:static",
+				"padding:7px 8px",
+				"border-radius:6px",
+				"background:rgba(14, 18, 26, 0.92)",
+				"border:1px solid rgba(255, 215, 0, 0.32)",
+				"box-sizing:border-box",
+			].join(";");
+			inlineBox.innerHTML = buildXuDesignerCharsHtml(entry.chars);
+			itemWrap.appendChild(inlineBox);
+			openedDesigner = entry.designer;
+			openedInlineBox = inlineBox;
+			openedTag = toggleTag;
+			toggleTag.textContent = "收起 ▴";
+		};
+
+		row.addEventListener("mouseenter", () => {
+			if (!isXuCompactLayout()) showXuDesignerTip(row, entry);
+		});
+		row.addEventListener("mouseleave", () => {
+			if (!isXuCompactLayout()) scheduleHideXuDesignerTip();
+		});
+		row.addEventListener("click", e => {
+			e.stopPropagation();
+			const rect = row.getBoundingClientRect();
+			const bestSideSpace = Math.max(window.innerWidth - rect.right - 16, rect.left - 16);
+			if (isXuCompactLayout() || bestSideSpace < 220) {
+				hideXuDesignerTip();
+				toggleInline();
+			} else {
+				showXuDesignerTip(row, entry);
+			}
+		});
+
+		itemWrap.appendChild(row);
+		listWrap.appendChild(itemWrap);
+	}
+
+	card.appendChild(listWrap);
+	return card;
+}
+
 let block = {
+	intro: {
+		name: getXuRowHtml("鸣谢名单", "查看 ▼", "closed"),
+		clear: true,
+		onclick: function () {
+			if (!this.creditsCard) {
+				const more = createXuCreditsCard();
+				this.parentNode.insertBefore(more, this.nextSibling);
+				this.creditsCard = more;
+				this.innerHTML = getXuRowHtml("鸣谢名单", "收起 ▲", "open");
+			} else {
+				hideXuDesignerTip();
+				if (this.creditsCard.parentNode) this.creditsCard.parentNode.removeChild(this.creditsCard);
+				delete this.creditsCard;
+				this.innerHTML = getXuRowHtml("鸣谢名单", "已读 ▼", "read");
+			}
+		},
+	},
 	charCount: {
 		name: getXuRowHtml(
 			`已有 <span style="position:static;color:#ffd700;font-weight:bold;font-size:1.15em;text-shadow:0 0 6px rgba(255,215,0,0.65);border-bottom:1px dashed rgba(255,215,0,0.75);padding:0 3px;cursor:help;" onmouseenter="window._xuShowCharCountTip(this)" onmouseleave="window._xuHideCharCountTip()">${xuInitialStats.total}</span> 名武将`,

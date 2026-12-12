@@ -1,7 +1,7 @@
 {
-    "version":  "4.35",
+    "version":  "4.36",
     "changelogId":  "4.35-20261213",
-    "updatedAt":  "2026-12-12 23:59:37",
+    "updatedAt":  "2026-12-13 00:29:43",
     "notes":  [
                   "适配无名杀版本：1.11.6.2",
                   "完全体新增：新增虚庞统完全体（【颖谋】牌名全变为【杀】后，【寻机】的【杀】改为随机普通锦囊牌）",
@@ -2151,8 +2151,8 @@
                                                      "hash":  "0180c777e453"
                                                  },
                   "character/characterIntro.js":  {
-                                                      "size":  3105,
-                                                      "hash":  "45d31088bf7d"
+                                                      "size":  3068,
+                                                      "hash":  "45ac28039afd"
                                                   },
                   "character/characterReplace.js":  {
                                                         "size":  127,
@@ -2648,7 +2648,7 @@
                                                     },
                   "info.json":  {
                                     "size":  1072,
-                                    "hash":  "20e49a47deb2"
+                                    "hash":  "58382e6a7eaf"
                                 },
                   "LICENSE":  {
                                   "size":  35147,
@@ -2663,8 +2663,8 @@
                                         "hash":  "6bf5909720a4"
                                     },
                   "main/config.js":  {
-                                         "size":  28023,
-                                         "hash":  "ef1247cbef54"
+                                         "size":  38496,
+                                         "hash":  "89e1c392f899"
                                      },
                   "main/content.js":  {
                                           "size":  1559,
@@ -2707,8 +2707,8 @@
                                     "hash":  "2bb5c45a874d"
                                 },
                   "version.js":  {
-                                     "size":  26,
-                                     "hash":  "96ccf019a429"
+                                     "size":  28,
+                                     "hash":  "6d0e09e62036"
                                  }
               }
 }
