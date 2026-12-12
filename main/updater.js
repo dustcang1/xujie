@@ -25,10 +25,6 @@ const XU_SOURCE_GROUPS = {
 		repoHint: "dustcang1/xujie",
 		nodes: [
 			{
-				name: "jsDelivr",
-				buildUrl: (encodedPath, ts) => `https://fastly.jsdelivr.net/gh/dustcang1/xujie@main/${encodedPath}?t=${ts}`,
-			},
-			{
 				name: "gh-proxy",
 				buildUrl: (encodedPath, ts) =>
 					`https://gh-proxy.com/https://raw.githubusercontent.com/dustcang1/xujie/main/${encodedPath}?t=${ts}`,
@@ -56,6 +52,17 @@ function saveSourceId(id) {
 	if (typeof game.saveExtensionConfig === "function") {
 		game.saveExtensionConfig("虚界", "updateSource", id);
 	}
+}
+
+function compareVersion(a, b) {
+	const pa = String(a || "0").split(".").map(n => parseInt(n, 10) || 0);
+	const pb = String(b || "0").split(".").map(n => parseInt(n, 10) || 0);
+	const len = Math.max(pa.length, pb.length);
+	for (let i = 0; i < len; i++) {
+		const diff = (pa[i] || 0) - (pb[i] || 0);
+		if (diff !== 0) return diff;
+	}
+	return 0;
 }
 
 function encodeRelPath(relPath) {
@@ -352,7 +359,8 @@ export async function openXuHotUpdater() {
 			const { changed, totalBytes } = diffManifests(localManifest, remoteManifest);
 			const notes = Array.isArray(remoteManifest.notes) ? remoteManifest.notes : [];
 
-			if (!changed.length && curVer === newVer) {
+			const verDiff = compareVersion(newVer, curVer);
+			if (verDiff < 0 || (!changed.length && verDiff === 0)) {
 				modal.body.innerHTML =
 					`<div style="position:static;padding:12px 0;text-align:center;">` +
 					`<div style="position:static;font-size:15px;color:#67c26f;font-weight:bold;margin-bottom:6px;">✓ 当前已是最新版本（v${curVer}）</div>` +
@@ -498,7 +506,8 @@ export async function autoCheckXuHotUpdate() {
 		const { changed, totalBytes } = diffManifests(localManifest, remoteManifest);
 		const curVer = String(localManifest.version || localVersion || "未知");
 		const newVer = String(remoteManifest.version || "未知");
-		if (!changed.length && curVer === newVer) return;
+		const verDiff = compareVersion(newVer, curVer);
+		if (verDiff < 0 || (!changed.length && verDiff === 0)) return;
 
 		const updateStamp = `${newVer}@${remoteManifest.updatedAt || changed.length}`;
 		if (lib.config?.extension_虚界_ignoredUpdate === updateStamp) return;
