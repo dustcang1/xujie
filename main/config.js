@@ -361,7 +361,7 @@ function createXuCreditsCard() {
 		textSpan.style.cssText = "position:static;color:#ececec;line-height:1.5;";
 		textSpan.innerHTML =
 			`鸣谢：<span style="position:static;color:#ffd700;font-weight:bold;border-bottom:1px dashed rgba(255,215,0,0.65);padding:0 2px;">@${entry.designer}</span> ` +
-			`为本扩展设计的 <span style="position:static;color:#ffd700;font-weight:bold;">${entry.chars.length}</span> 个将`;
+			`为本扩展提供了 <span style="position:static;color:#ffd700;font-weight:bold;">${entry.chars.length}</span> 个将`;
 
 		const toggleTag = document.createElement("span");
 		toggleTag.style.cssText =
