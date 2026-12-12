@@ -3390,4 +3390,276 @@ export default {
 			threaten: 1.7,
 		},
 	},
+
+	// 虚凌统 - 回旋
+	xu_huixuan: {
+		audio: ["ext:虚界/audio/xu_xuanfeng1.mp3", "ext:虚界/audio/xu_xuanfeng2.mp3"],
+		trigger: {
+			player: "phaseJieshuBegin",
+		},
+		mark: true,
+		marktext: "旋",
+		zoneName(zone, isMuniu = false) {
+			if (zone === "h") return "手牌区";
+			if (zone === "e") return "装备区";
+			if (zone === "j") return "判定区";
+			if (zone === "s") return isMuniu ? "木牛区" : "武将牌上";
+			return "无";
+		},
+		canReturnToZone(player, card, zone) {
+			if (!player || !player.isIn() || !card) return false;
+			if (get.position(card, true) !== "d") return false;
+			if (zone === "h") return true;
+			if (zone === "e") return player.canEquip(card, true);
+			if (zone === "j") return player.canAddJudge(card);
+			if (zone === "s") return true;
+			return false;
+		},
+		getRecoverableEntries(player) {
+			const lastZone = new Map();
+			const muniuCards = new Set();
+			game.getGlobalHistory("cardMove", evt => {
+				// 1. 先处理 player 的失去：对 lose 事件直接读取 evt 自身（避免顶替装备等 getlx === false 被 getl() 过滤）
+				const l = evt.name === "lose" ? (evt.player === player ? evt : null) : evt.getl?.(player);
+				if (l) {
+					const toNonDiscard = evt.position === ui.cardPile || evt.position === ui.special;
+					const gaintagMap = l.gaintag_map || evt.gaintag_map || {};
+					const recordZone = (cards, zone) => {
+						if (!Array.isArray(cards)) return;
+						for (const c of cards) {
+							if (toNonDiscard) {
+								lastZone.delete(c);
+								muniuCards.delete(c);
+							} else {
+								lastZone.set(c, zone);
+								const tags = gaintagMap[c.cardid];
+								const fromMuniu =
+									(Array.isArray(tags) && tags.includes("muniu")) ||
+									c.hasGaintag?.("muniu") ||
+									evt.getParent?.("muniu_skill", true) ||
+									evt.getParent?.()?.name === "muniu" ||
+									evt.getParent?.()?.card?.name === "muniu";
+								if (zone === "s" && fromMuniu) {
+									muniuCards.add(c);
+								} else if (zone !== "s") {
+									muniuCards.delete(c);
+								}
+							}
+						}
+					};
+					recordZone(l.hs, "h");
+					recordZone(l.es, "e");
+					recordZone(l.js, "j");
+					recordZone(l.ss, "s");
+				}
+				// 2. 再处理本事件内被任意角色获得的牌（必须放在失去之后，防止同事件 give/gain 先删后加导致他人拿走再弃置被误算）
+				if (evt.getg) {
+					for (const p of game.filterPlayer2()) {
+						const gained = evt.getg(p) || [];
+						for (const c of gained) {
+							lastZone.delete(c);
+							muniuCards.delete(c);
+						}
+					}
+				}
+				// 3. 牌被置入牌堆或特殊区时清除记录
+				if (evt.name === "cardsGotoPile" || evt.position === ui.cardPile || evt.name === "addToExpansion" || evt.position === ui.special) {
+					const cards = evt.cards || [];
+					for (const c of cards) {
+						lastZone.delete(c);
+						muniuCards.delete(c);
+					}
+				}
+			});
+			const info = get.info("xu_huixuan");
+			const entries = [];
+			for (const [card, zone] of lastZone.entries()) {
+				if (info.canReturnToZone(player, card, zone)) {
+					entries.push({ card, zone, isMuniu: zone === "s" && muniuCards.has(card) });
+				}
+			}
+			return entries;
+		},
+		intro: {
+			name: "回旋",
+			markcount(storage, player) {
+				const z = player.storage.xu_huixuan_zone;
+				if (z === "h") return "手";
+				if (z === "e") return "装";
+				if (z === "j") return "判";
+				if (z === "s") return "特";
+				return 0;
+			},
+			content(storage, player) {
+				const z = player.storage.xu_huixuan_zone;
+				const label = get.info("xu_huixuan").zoneName(z, !!player.storage.xu_huixuan_muniu);
+				return `上次置入区域：${label}`;
+			},
+		},
+		init(player) {
+			player.markSkill("xu_huixuan");
+		},
+		onremove(player) {
+			delete player.storage.xu_huixuan_zone;
+			delete player.storage.xu_huixuan_muniu;
+			player.syncStorage("xu_huixuan_zone");
+			player.syncStorage("xu_huixuan_muniu");
+			player.unmarkSkill("xu_huixuan");
+		},
+		filter(event, player) {
+			return get.info("xu_huixuan").getRecoverableEntries(player).length > 0;
+		},
+		async cost(event, trigger, player) {
+			const info = get.info("xu_huixuan");
+			const entries = info.getRecoverableEntries(player);
+			if (!entries.length) return;
+			const prevZone = player.storage.xu_huixuan_zone;
+			const dialogArgs = ["回旋：是否将一张本回合进入弃牌堆的牌置回原区域？"];
+			const groups = [
+				{ zone: "h", isMuniu: false },
+				{ zone: "e", isMuniu: false },
+				{ zone: "j", isMuniu: false },
+				{ zone: "s", isMuniu: true },
+				{ zone: "s", isMuniu: false },
+			];
+			for (const g of groups) {
+				const groupCards = entries
+					.filter(item => item.zone === g.zone && Boolean(item.isMuniu) === g.isMuniu)
+					.map(item => item.card);
+				if (groupCards.length) {
+					dialogArgs.push(`原区域：${info.zoneName(g.zone, g.isMuniu)}`);
+					dialogArgs.push(groupCards);
+				}
+			}
+			const entryZones = Object.fromEntries(entries.map(item => [item.card.cardid, item.zone]));
+			const res = await player
+				.chooseButton(dialogArgs, 1, false)
+				.set("entryZones", entryZones)
+				.set("prevZ", prevZone)
+				.set("ai", button => {
+					const p = _status.event.player;
+					const card = button.link;
+					const zone = _status.event.entryZones?.[card.cardid];
+					const prev = _status.event.prevZ;
+					let score = zone === "j" ? -3 : get.value(card, p);
+					if (get.type(card) !== "basic") {
+						const bestDmg = Math.max(0, ...game.filterPlayer().map(t => get.damageEffect(t, p, p)));
+						score += bestDmg * 3;
+					}
+					if (prev && zone && prev !== zone) {
+						const hasHandTarget = game.hasPlayer(t => t !== p && get.attitude(p, t) < 0 && t.countCards("h") > 2);
+						if (hasHandTarget) score += 3;
+					}
+					return score;
+				})
+				.forResult();
+			if (res?.bool && res.links?.length) {
+				const chosenCard = res.links[0];
+				const matched = entries.find(item => item.card === chosenCard);
+				if (matched) {
+					event.result = {
+						bool: true,
+						cards: [matched.card],
+						cost_data: matched,
+					};
+				}
+			}
+		},
+		async content(event, trigger, player) {
+			const data = event.cost_data || event.result?.cost_data;
+			const card = data?.card;
+			const zone = data?.zone;
+			const isMuniu = Boolean(data?.isMuniu);
+			if (!card || !zone) return;
+			const info = get.info("xu_huixuan");
+			if (!info.canReturnToZone(player, card, zone)) return;
+
+			const isNonBasic = get.type(card) !== "basic";
+			const prevZone = player.storage.xu_huixuan_zone;
+			const zoneChanged = Boolean(prevZone && prevZone !== zone);
+
+			if (zone === "h") {
+				await player.gain(card, "gain2");
+			} else if (zone === "e") {
+				await player.equip(card);
+			} else if (zone === "j") {
+				await player.addJudge(card);
+			} else if (zone === "s") {
+				const muniu = player.getVCards?.("e", i => i.name === "muniu")?.[0];
+				if (isMuniu && muniu) {
+					await player.loseToSpecial([card], "muniu");
+					if (!card._selfDestroyed && card.hasGaintag?.("muniu") && get.position(card) === "s") {
+						muniu.storages ??= [];
+						if (!muniu.storages.includes(card)) muniu.storages.push(card);
+						game.broadcast(
+							(muniu2, cards) => {
+								muniu2.storages = cards;
+							},
+							muniu,
+							muniu.storages
+						);
+						player.updateMarks();
+					}
+				} else {
+					await player.addToExpansion(card, "giveAuto");
+				}
+			}
+
+			player.storage.xu_huixuan_zone = zone;
+			player.storage.xu_huixuan_muniu = isMuniu;
+			player.syncStorage("xu_huixuan_zone");
+			player.syncStorage("xu_huixuan_muniu");
+			player.markSkill("xu_huixuan");
+			game.log(player, "将", card, "置回了", `#y${info.zoneName(zone, isMuniu)}`);
+
+			if (isNonBasic && player.isIn()) {
+				const dmgRes = await player
+					.chooseTarget("回旋：是否分配1点伤害？", (c, p, target) => target.isIn())
+					.set("ai", target => {
+						const p = _status.event.player;
+						return get.damageEffect(target, p, p);
+					})
+					.forResult();
+				if (dmgRes?.bool && dmgRes.targets?.length) {
+					const dmgTarget = dmgRes.targets[0];
+					if (dmgTarget.isIn()) {
+						player.line(dmgTarget, "fire");
+						await dmgTarget.damage(player);
+					}
+				}
+			}
+
+			if (zoneChanged && player.isIn() && game.hasPlayer(t => t !== player && t.countCards("h") !== 1)) {
+				const handRes = await player
+					.chooseTarget(
+						"回旋：是否令一名其他角色将手牌调整至1？",
+						(c, p, target) => target !== p && target.countCards("h") !== 1
+					)
+					.set("ai", target => {
+						const p = _status.event.player;
+						const att = get.attitude(p, target);
+						const h = target.countCards("h");
+						if (att < 0 && h > 1) return (h - 1) * 2;
+						if (att > 0 && h === 0) return 2.5;
+						return -1;
+					})
+					.forResult();
+				if (handRes?.bool && handRes.targets?.length) {
+					const adjTarget = handRes.targets[0];
+					if (adjTarget.isIn()) {
+						player.line(adjTarget, "green");
+						const curH = adjTarget.countCards("h");
+						if (curH > 1) {
+							await adjTarget.chooseToDiscard("h", curH - 1, true);
+						} else if (curH < 1) {
+							await adjTarget.draw(1);
+						}
+					}
+				}
+			}
+		},
+		ai: {
+			threaten: 1.6,
+		},
+	},
 };

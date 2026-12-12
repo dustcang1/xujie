@@ -6,7 +6,7 @@ let block = {
 	xu_yuanshen: "高贵的名门",
 	xu_shen_zhoutai: "不灭神躯",
 	xu_shen_lvbu: "监兵噬魅",
-	xu_lingtong: "豪情烈胆",
+	xu_lingtong: "挥戈卷虏",
 	xu_sunce: "江东小王八",
 	xu_quyi: "竞驹伏骊",
 	xu_shen_zhangjiao: "符祝太平",

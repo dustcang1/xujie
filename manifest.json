@@ -1,11 +1,12 @@
 {
-    "version":  "4.33",
-    "changelogId":  "4.33-20261212",
-    "updatedAt":  "2026-12-12 14:36:43",
+    "version":  "4.34",
+    "changelogId":  "4.34-20261212",
+    "updatedAt":  "2026-12-12 20:42:43",
     "notes":  [
                   "适配无名杀版本：1.11.6.2",
-                  "新增武将：虚庞统（蜀，3体力，技能【颖谋】【寻机】，附完整技能与阵亡语音）",
-                  "技能优化：完善【颖谋】距离/出牌阶段用杀次数与红牌弃置判定，优化【寻机】手牌变为1监听去重",
+                  "武将重做：覆盖更新虚凌统（吴，4体力，称号「挥戈卷虏」，技能【回旋】）",
+                  "新增武将：虚庞统（蜀，3体力，称号「凤智舛途」，技能【颖谋】【寻机】，附完整技能与阵亡语音）",
+                  "文案补充：补全虚凌统、虚庞统武将简介（设计：訾灵）",
                   "欢迎进群（105822182）反馈 bug 与投稿"
               ],
     "files":  {
@@ -2146,12 +2147,12 @@
                                        "hash":  "a987338ea936"
                                    },
                   "character/characterData.js":  {
-                                                     "size":  11833,
-                                                     "hash":  "12a3d0252383"
+                                                     "size":  11856,
+                                                     "hash":  "0180c777e453"
                                                  },
                   "character/characterIntro.js":  {
-                                                      "size":  3039,
-                                                      "hash":  "84fcdf5d94cf"
+                                                      "size":  3105,
+                                                      "hash":  "45d31088bf7d"
                                                   },
                   "character/characterReplace.js":  {
                                                         "size":  127,
@@ -2167,7 +2168,7 @@
                                                        },
                   "character/characterTitle.js":  {
                                                       "size":  2596,
-                                                      "hash":  "cd23b93c28fa"
+                                                      "hash":  "44c55cac3a34"
                                                   },
                   "character/dynamicTranslate.js":  {
                                                         "size":  27606,
@@ -2210,12 +2211,12 @@
                                                 "hash":  "9251529b6af6"
                                             },
                   "character/skills06.js":  {
-                                                "size":  117186,
-                                                "hash":  "5fe1b617c2f3"
+                                                "size":  126373,
+                                                "hash":  "29d879d31f1e"
                                             },
                   "character/translate.js":  {
-                                                 "size":  68893,
-                                                 "hash":  "2a818dbfa48d"
+                                                 "size":  68673,
+                                                 "hash":  "40a00dc0911c"
                                              },
                   "extension.js":  {
                                        "size":  1143,
@@ -2647,7 +2648,7 @@
                                                     },
                   "info.json":  {
                                     "size":  1072,
-                                    "hash":  "4c85b0f3fd4f"
+                                    "hash":  "8896af1b83ed"
                                 },
                   "LICENSE":  {
                                   "size":  35147,
@@ -2702,12 +2703,12 @@
                                     "hash":  "e3b0c44298fc"
                                 },
                   "update.js":  {
-                                    "size":  478,
-                                    "hash":  "5a13e0f03469"
+                                    "size":  575,
+                                    "hash":  "779edfad0f2d"
                                 },
                   "version.js":  {
                                      "size":  26,
-                                     "hash":  "5568e8e5c60a"
+                                     "hash":  "aa59c2fc0e23"
                                  }
               }
 }

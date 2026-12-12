@@ -40,7 +40,9 @@ const block = {
 		sex: "male",
 		group: "wu",
 		hp: 4,
-		skills: ["xu_xuanfeng"],
+		maxHp: 4,
+		hujia: 0,
+		skills: ["xu_huixuan"],
 		name: "凌|统",
 	},
 	xu_mou_sunquan: {

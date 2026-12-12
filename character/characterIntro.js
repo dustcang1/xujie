@@ -77,6 +77,8 @@ let block = {
 	xu_xin_shen_zhangjiao: "设计：訾灵",
 	xu_xin_zhugedan: "设计：訾灵",
 	xu_xin_dengai: "设计：南德忆见",
+	xu_lingtong: "设计：訾灵",
+	xu_pangtong: "设计：訾灵",
 
 };
 export const characterIntro = block;
