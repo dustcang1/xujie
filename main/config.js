@@ -268,6 +268,7 @@ const xuVersionList = [
 	{ key: "xu_caoren", name: "曹仁" },
 	{ key: "xu_dengai", name: "邓艾" },
 	{ key: "xu_mo_lvbu", name: "魔吕布" },
+	{ key: "xu_pangtong", name: "庞统" },
 ].sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN"));
 
 const xuVersionCharIdMap = {

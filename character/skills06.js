@@ -3282,6 +3282,10 @@ export default {
 		trigger: {
 			global: ["loseAfter", "loseAsyncAfter", "equipAfter", "addJudgeAfter", "addToExpansionAfter", "gainAfter"],
 		},
+		onremove(player) {
+			delete player.storage.xu_xunji_trick;
+			player.syncStorage("xu_xunji_trick");
+		},
 		getCandidateSlots(player, target) {
 			if (!player.hasSkill("xu_yingmou")) return [];
 			if (!target || target === player || !target.isIn()) return [];
@@ -3291,7 +3295,8 @@ export default {
 				if (slots[i] !== "sha") nonSha.push({ index: i, name: slots[i] });
 			}
 			// 存在未改为【杀】的牌名时，只能从中选择；全部改为【杀】后方可选【杀】
-			const pool = nonSha.length ? nonSha : [{ index: 0, name: "sha" }];
+			const uniqueNonSha = nonSha.filter((item, idx, arr) => arr.findIndex(x => x.name === item.name) === idx);
+			const pool = uniqueNonSha.length ? uniqueNonSha : [{ index: 0, name: "sha" }];
 			return pool.filter(item => {
 				const vcard = { name: item.name, isCard: true };
 				const checkUsable = item.name === "sha" && player.isPhaseUsing();
@@ -3374,15 +3379,33 @@ export default {
 					await player.useCard(vcard, target, false);
 				}
 			}
-			// 结算后将【颖谋】对应槽位永久改为【杀】
+			// 结算后将【颖谋】对应槽位永久改为【杀】（完全体全为【杀】后改为随机普通锦囊牌）
 			if (player.hasSkill("xu_yingmou")) {
 				const slots = get.info("xu_yingmou").getSlots(player);
-				if (typeof chosen.index === "number" && slots[chosen.index] && slots[chosen.index] !== "sha") {
-					const oldName = slots[chosen.index];
-					slots[chosen.index] = "sha";
+				const idx = typeof chosen.index === "number" && slots[chosen.index] === chosen.name ? chosen.index : slots.indexOf(chosen.name);
+				if (idx !== -1 && slots[idx]) {
+					const oldName = slots[idx];
+					const isFull = lib.config.extension_虚界_xu_pangtong == "false";
+					const isTrickMode = isFull && !!player.storage.xu_xunji_trick;
+					let newName = "sha";
+					if (isTrickMode) {
+						const tricks = lib.inpile.filter(n => get.type(n) === "trick");
+						if (tricks.length) {
+							const randIdx = Math.floor(get.event().getRand() * tricks.length);
+							newName = tricks[randIdx] || tricks[0];
+						} else {
+							newName = "shunshou";
+						}
+					}
+					slots[idx] = newName;
 					player.syncStorage("xu_yingmou");
 					player.markSkill("xu_yingmou");
-					game.log(player, "将【颖谋】中的", `#y【${get.translation(oldName)}】`, "改为了", "#y【杀】");
+					game.log(player, "将【颖谋】中的", `#y【${get.translation(oldName)}】`, "改为了", `#y【${get.translation(newName)}】`);
+					if (isFull && !player.storage.xu_xunji_trick && slots.every(n => n === "sha")) {
+						player.storage.xu_xunji_trick = true;
+						player.syncStorage("xu_xunji_trick");
+						game.log(player, "的", "#g【寻机】", "中的【杀】改为了", "#y随机普通锦囊牌");
+					}
 				}
 			}
 		},

@@ -1,12 +1,12 @@
 {
-    "version":  "4.34",
-    "changelogId":  "4.34-20261212",
-    "updatedAt":  "2026-12-12 20:42:43",
+    "version":  "4.35",
+    "changelogId":  "4.35-20261213",
+    "updatedAt":  "2026-12-12 23:59:37",
     "notes":  [
                   "适配无名杀版本：1.11.6.2",
-                  "武将重做：覆盖更新虚凌统（吴，4体力，称号「挥戈卷虏」，技能【回旋】）",
-                  "新增武将：虚庞统（蜀，3体力，称号「凤智舛途」，技能【颖谋】【寻机】，附完整技能与阵亡语音）",
-                  "文案补充：补全虚凌统、虚庞统武将简介（设计：訾灵）",
+                  "完全体新增：新增虚庞统完全体（【颖谋】牌名全变为【杀】后，【寻机】的【杀】改为随机普通锦囊牌）",
+                  "设置优化：「武将版本切换」新增庞统，支持切换普通 / 完全体并查看差异",
+                  "技能优化：优化【寻机】候选槽位去重，保持全部改为【杀】后方可选【杀】规则",
                   "欢迎进群（105822182）反馈 bug 与投稿"
               ],
     "files":  {
@@ -2171,8 +2171,8 @@
                                                       "hash":  "44c55cac3a34"
                                                   },
                   "character/dynamicTranslate.js":  {
-                                                        "size":  27606,
-                                                        "hash":  "2ad54c75d7f5"
+                                                        "size":  28365,
+                                                        "hash":  "54c802324c12"
                                                     },
                   "character/generate-skill.js":  {
                                                       "size":  732,
@@ -2211,12 +2211,12 @@
                                                 "hash":  "9251529b6af6"
                                             },
                   "character/skills06.js":  {
-                                                "size":  126373,
-                                                "hash":  "29d879d31f1e"
+                                                "size":  127491,
+                                                "hash":  "5a6a9719c2d6"
                                             },
                   "character/translate.js":  {
-                                                 "size":  68673,
-                                                 "hash":  "40a00dc0911c"
+                                                 "size":  68819,
+                                                 "hash":  "49abbcc44d20"
                                              },
                   "extension.js":  {
                                        "size":  1143,
@@ -2648,7 +2648,7 @@
                                                     },
                   "info.json":  {
                                     "size":  1072,
-                                    "hash":  "8896af1b83ed"
+                                    "hash":  "20e49a47deb2"
                                 },
                   "LICENSE":  {
                                   "size":  35147,
@@ -2663,8 +2663,8 @@
                                         "hash":  "6bf5909720a4"
                                     },
                   "main/config.js":  {
-                                         "size":  27982,
-                                         "hash":  "2b48928eba50"
+                                         "size":  28023,
+                                         "hash":  "ef1247cbef54"
                                      },
                   "main/content.js":  {
                                           "size":  1559,
@@ -2703,12 +2703,12 @@
                                     "hash":  "e3b0c44298fc"
                                 },
                   "update.js":  {
-                                    "size":  575,
-                                    "hash":  "779edfad0f2d"
+                                    "size":  592,
+                                    "hash":  "2bb5c45a874d"
                                 },
                   "version.js":  {
                                      "size":  26,
-                                     "hash":  "aa59c2fc0e23"
+                                     "hash":  "96ccf019a429"
                                  }
               }
 }

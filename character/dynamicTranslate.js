@@ -438,5 +438,13 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 			.join("、");
 		return `出牌阶段限一次，你可令一名角色从${listStr}中选一张视为使用。若有红色牌因此被弃置，使用者摸两张牌。`;
 	},
+	xu_xunji(player) {
+		const isFull = lib.config.extension_虚界_xu_pangtong == "false";
+		if (!isFull) {
+			return "当一名其他角色手牌变为1时，你可对其视为使用【颖谋】内的一张牌且那个牌名改为【杀】。<span style='text-decoration:line-through'>若因此【颖谋】牌名全为【杀】，此技能的【杀】改为随机普通锦囊牌。</span>";
+		}
+		const targetWord = player?.storage?.xu_xunji_trick ? '<span class="bluetext">随机普通锦囊牌</span>' : "【杀】";
+		return `当一名其他角色手牌变为1时，你可对其视为使用【颖谋】内的一张牌且那个牌名改为${targetWord}。若因此【颖谋】牌名全为【杀】，此技能的【杀】改为随机普通锦囊牌。`;
+	},
 };
 export const dynamicTranslate = block;

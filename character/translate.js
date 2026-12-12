@@ -742,6 +742,6 @@ let block = {
 	xu_yingmou: "颖谋",
 	xu_yingmou_info: "出牌阶段限一次，你可令一名角色从【顺手牵羊】、【火攻】、【过河拆桥】中选一张视为使用。若有红色牌因此被弃置，使用者摸两张牌。",
 	xu_xunji: "寻机",
-	xu_xunji_info: "当一名其他角色手牌变为1时，你可对其视为使用【颖谋】内的一张牌且那个牌名改为【杀】。",
+	xu_xunji_info: "当一名其他角色手牌变为1时，你可对其视为使用【颖谋】内的一张牌且那个牌名改为【杀】。<span style='text-decoration:line-through'>若因此【颖谋】牌名全为【杀】，此技能的【杀】改为随机普通锦囊牌。</span>",
 };
 export const translate = block;
