@@ -1,5 +1,6 @@
 *.bak
 *.ps1
 *.bat
+.trash/
 .DS_Store
 Thumbs.db

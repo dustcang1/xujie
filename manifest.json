@@ -1,12 +1,11 @@
 {
-    "version":  "4.32",
-    "changelogId":  "4.32-20261212",
-    "updatedAt":  "2026-12-12 11:46:30",
+    "version":  "4.33",
+    "changelogId":  "4.33-20261212",
+    "updatedAt":  "2026-12-12 14:36:43",
     "notes":  [
                   "适配无名杀版本：1.11.6.2",
-                  "魔势力上线：虚吕布升级为魔势力「虚魔吕布」并新增独立魔势力分包与统计，【戾武】新增完全体（全场最低体力视为拥有【渴血】及🩸流血状态），修正【利往】仅在使用时机生效",
-                  "武将优化：重构优化虚邓艾、虚司马昭、虚张辽技能代码与 AI，补充虚邓艾与虚SP孟获设计简介，修复多处技能濒死空弹窗问题",
-                  "热更新与体验优化：新增 GitCode / GitHub 双源游戏内增量热更新与启动自动检测提醒，优化手机端武将版本切换行内展开交互",
+                  "新增武将：虚庞统（蜀，3体力，技能【颖谋】【寻机】，附完整技能与阵亡语音）",
+                  "技能优化：完善【颖谋】距离/出牌阶段用杀次数与红牌弃置判定，优化【寻机】手牌变为1监听去重",
                   "欢迎进群（105822182）反馈 bug 与投稿"
               ],
     "files":  {
@@ -146,6 +145,10 @@
                                                          "size":  76580,
                                                          "hash":  "4eb1158ded14"
                                                      },
+                  "audio/die/xu_pangtong.mp3":  {
+                                                    "size":  237273,
+                                                    "hash":  "6c44397808ab"
+                                                },
                   "audio/die/xu_quyi.mp3":  {
                                                 "size":  65010,
                                                 "hash":  "ea9c2e886bc1"
@@ -1782,6 +1785,14 @@
                                                 "size":  83684,
                                                 "hash":  "fa8390e0aef3"
                                             },
+                  "audio/xu_xunji1.mp3":  {
+                                              "size":  231003,
+                                              "hash":  "9daf444f2605"
+                                          },
+                  "audio/xu_xunji2.mp3":  {
+                                              "size":  176668,
+                                              "hash":  "0dbdc77f8378"
+                                          },
                   "audio/xu_xunxi1.mp3":  {
                                               "size":  59318,
                                               "hash":  "a3ab7b0ddc4e"
@@ -1870,6 +1881,14 @@
                                                  "size":  29656,
                                                  "hash":  "d4d77c5aa0c0"
                                              },
+                  "audio/xu_yingmou1.mp3":  {
+                                                "size":  224734,
+                                                "hash":  "e04a8dcffe21"
+                                            },
+                  "audio/xu_yingmou2.mp3":  {
+                                                "size":  220554,
+                                                "hash":  "3bb6310b4c6a"
+                                            },
                   "audio/xu_yingzi1.mp3":  {
                                                "size":  95861,
                                                "hash":  "05ceeebb5cd0"
@@ -2127,8 +2146,8 @@
                                        "hash":  "a987338ea936"
                                    },
                   "character/characterData.js":  {
-                                                     "size":  11691,
-                                                     "hash":  "408e3a15506d"
+                                                     "size":  11833,
+                                                     "hash":  "12a3d0252383"
                                                  },
                   "character/characterIntro.js":  {
                                                       "size":  3039,
@@ -2147,12 +2166,12 @@
                                                            "hash":  "7039c9fdebf1"
                                                        },
                   "character/characterTitle.js":  {
-                                                      "size":  2566,
-                                                      "hash":  "4257a255f3ed"
+                                                      "size":  2596,
+                                                      "hash":  "cd23b93c28fa"
                                                   },
                   "character/dynamicTranslate.js":  {
-                                                        "size":  27024,
-                                                        "hash":  "05e8a9aff55f"
+                                                        "size":  27606,
+                                                        "hash":  "2ad54c75d7f5"
                                                     },
                   "character/generate-skill.js":  {
                                                       "size":  732,
@@ -2191,12 +2210,12 @@
                                                 "hash":  "9251529b6af6"
                                             },
                   "character/skills06.js":  {
-                                                "size":  107172,
-                                                "hash":  "e71dfe25213a"
+                                                "size":  117186,
+                                                "hash":  "5fe1b617c2f3"
                                             },
                   "character/translate.js":  {
-                                                 "size":  68470,
-                                                 "hash":  "3094edd905a4"
+                                                 "size":  68893,
+                                                 "hash":  "2a818dbfa48d"
                                              },
                   "extension.js":  {
                                        "size":  1143,
@@ -2361,6 +2380,10 @@
                   "image/character/xu_msunquan.jpg":  {
                                                           "size":  303066,
                                                           "hash":  "b940a3be2cd6"
+                                                      },
+                  "image/character/xu_pangtong.jpg":  {
+                                                          "size":  272654,
+                                                          "hash":  "d68bbdfac67b"
                                                       },
                   "image/character/xu_quyi.jpg":  {
                                                       "size":  651705,
@@ -2679,12 +2702,12 @@
                                     "hash":  "e3b0c44298fc"
                                 },
                   "update.js":  {
-                                    "size":  924,
-                                    "hash":  "7e97d8101fc3"
+                                    "size":  478,
+                                    "hash":  "5a13e0f03469"
                                 },
                   "version.js":  {
                                      "size":  26,
-                                     "hash":  "be2c31d76cfe"
+                                     "hash":  "5568e8e5c60a"
                                  }
               }
 }

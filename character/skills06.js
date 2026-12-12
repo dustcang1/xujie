@@ -3107,4 +3107,287 @@ export default {
 			threaten: 1.6,
 		},
 	},
+
+	// 虚庞统 - 颖谋 / 寻机
+	xu_yingmou: {
+		audio: "ext:虚界/audio:2",
+		enable: "phaseUse",
+		usable: 1,
+		mark: true,
+		marktext: "谋",
+		getSlots(player) {
+			if (!Array.isArray(player.storage.xu_yingmou) || player.storage.xu_yingmou.length !== 3) {
+				player.storage.xu_yingmou = ["shunshou", "huogong", "guohe"];
+			}
+			return player.storage.xu_yingmou;
+		},
+		getUniqueNames(player) {
+			const slots = get.info("xu_yingmou").getSlots(player);
+			return slots.slice().unique();
+		},
+		canTargetUseName(target, name) {
+			if (!target || !target.isIn()) return false;
+			const vcard = { name, isCard: true };
+			const checkUsable = name === "sha" && target.isPhaseUsing();
+			if (checkUsable && !lib.filter.cardUsable(vcard, target)) return false;
+			return target.hasUseTarget(vcard, checkUsable, true);
+		},
+		intro: {
+			name: "颖谋",
+			markcount(storage, player) {
+				const slots = get.info("xu_yingmou").getSlots(player);
+				const shaCount = slots.filter(n => n === "sha").length;
+				return `${3 - shaCount}/3`;
+			},
+			content(storage, player) {
+				const defaults = ["shunshou", "huogong", "guohe"];
+				const slots = get.info("xu_yingmou").getSlots(player);
+				return slots
+					.map((name, idx) => {
+						const changed = name !== defaults[idx] ? "（已改名）" : "";
+						return `${idx + 1}.【${get.translation(name)}】${changed}`;
+					})
+					.join("<br>");
+			},
+		},
+		init(player) {
+			if (!Array.isArray(player.storage.xu_yingmou) || player.storage.xu_yingmou.length !== 3) {
+				player.storage.xu_yingmou = ["shunshou", "huogong", "guohe"];
+				player.syncStorage("xu_yingmou");
+			}
+			player.markSkill("xu_yingmou");
+		},
+		onremove(player) {
+			delete player.storage.xu_yingmou;
+			player.unmarkSkill("xu_yingmou");
+		},
+		filter(event, player) {
+			const info = get.info("xu_yingmou");
+			const names = info.getUniqueNames(player);
+			return game.hasPlayer(target => names.some(name => info.canTargetUseName(target, name)));
+		},
+		selectTarget: 1,
+		filterTarget(card, player, target) {
+			const info = get.info("xu_yingmou");
+			const names = info.getUniqueNames(player);
+			return names.some(name => info.canTargetUseName(target, name));
+		},
+		async content(event, trigger, player) {
+			const target = event.target;
+			if (!target || !target.isIn()) return;
+			const info = get.info("xu_yingmou");
+			const names = info.getUniqueNames(player);
+			const usable = names.filter(name => info.canTargetUseName(target, name));
+			if (!usable.length) return;
+			let chosenName = usable[0];
+			if (usable.length > 1) {
+				const list = usable.map(name => [get.type(name), "", name]);
+				const res = await target
+					.chooseButton(["颖谋：选择一张牌视为使用", [list, "vcard"]], true)
+					.set("ai", button => {
+						const p = _status.event.player;
+						return p.getUseValue({ name: button.link[2], isCard: true });
+					})
+					.forResult();
+				if (res?.bool && res.links?.length) {
+					chosenName = res.links[0][2];
+				}
+			}
+			const vcard = {
+				name: chosenName,
+				isCard: true,
+				storage: {
+					xu_yingmou: true,
+					xu_yingmou_owner: player.playerid,
+				},
+			};
+			await target.chooseUseTarget({
+				card: vcard,
+				forced: true,
+				addCount: chosenName === "sha" && target.isPhaseUsing(),
+			});
+		},
+		group: ["xu_yingmou_record", "xu_yingmou_draw"],
+		subSkill: {
+			record: {
+				charlotte: true,
+				silent: true,
+				popup: false,
+				forced: true,
+				firstDo: true,
+				trigger: {
+					global: ["loseAfter", "loseAsyncAfter"],
+				},
+				filter(event, player) {
+					if (event.name === "lose" && event.getParent("loseAsync", true)) return false;
+					if (event.type !== "discard" && !event.getParent("discard", true)) return false;
+					const useEvt = event.getParent("useCard", true);
+					if (!useEvt || !useEvt.card?.storage?.xu_yingmou) return false;
+					if (useEvt.card.storage.xu_yingmou_owner !== player.playerid) return false;
+					// 排除伤害结算期间（如卖血技能）引发的间接弃牌
+					let cur = event;
+					while (cur && cur !== useEvt) {
+						if (cur.name === "damage") return false;
+						cur = cur.getParent?.();
+					}
+					if (useEvt._xu_yingmou_red) return false;
+					const cards = event.cards || event.cards2 || [];
+					return cards.some(c => get.color(c) === "red");
+				},
+				async content(event, trigger, player) {
+					const useEvt = trigger.getParent("useCard", true);
+					if (useEvt) {
+						useEvt._xu_yingmou_red = true;
+					}
+				},
+				sub: true,
+				sourceSkill: "xu_yingmou",
+			},
+			draw: {
+				charlotte: true,
+				forced: true,
+				locked: false,
+				trigger: {
+					global: "useCardAfter",
+				},
+				filter(event, player) {
+					if (!event._xu_yingmou_red) return false;
+					if (!event.card?.storage?.xu_yingmou) return false;
+					if (event.card.storage.xu_yingmou_owner !== player.playerid) return false;
+					return !!event.player && event.player.isIn();
+				},
+				async content(event, trigger, player) {
+					await trigger.player.draw(2);
+				},
+				sub: true,
+				sourceSkill: "xu_yingmou",
+			},
+		},
+		ai: {
+			order: 7,
+			result: {
+				target(player, target) {
+					const info = get.info("xu_yingmou");
+					const names = info.getUniqueNames(player).filter(name => info.canTargetUseName(target, name));
+					if (!names.length) return 0;
+					const best = Math.max(...names.map(name => target.getUseValue({ name, isCard: true })));
+					return best > 0 ? 1.5 : 0;
+				},
+			},
+			threaten: 1.6,
+		},
+	},
+	xu_xunji: {
+		audio: "ext:虚界/audio:2",
+		trigger: {
+			global: ["loseAfter", "loseAsyncAfter", "equipAfter", "addJudgeAfter", "addToExpansionAfter", "gainAfter"],
+		},
+		getCandidateSlots(player, target) {
+			if (!player.hasSkill("xu_yingmou")) return [];
+			if (!target || target === player || !target.isIn()) return [];
+			const slots = get.info("xu_yingmou").getSlots(player);
+			const nonSha = [];
+			for (let i = 0; i < slots.length; i++) {
+				if (slots[i] !== "sha") nonSha.push({ index: i, name: slots[i] });
+			}
+			// 存在未改为【杀】的牌名时，只能从中选择；全部改为【杀】后方可选【杀】
+			const pool = nonSha.length ? nonSha : [{ index: 0, name: "sha" }];
+			return pool.filter(item => {
+				const vcard = { name: item.name, isCard: true };
+				const checkUsable = item.name === "sha" && player.isPhaseUsing();
+				if (checkUsable && !lib.filter.cardUsable(vcard, player)) return false;
+				return player.canUse(vcard, target, false, checkUsable);
+			});
+		},
+		getIndex(event, player, triggername) {
+			if (!player.hasSkill("xu_yingmou")) return [];
+			return game
+				.filterPlayer(current => {
+					if (current === player || !current.isIn()) return false;
+					if (triggername === "loseAfter" && event.getParent("loseAsync", true)) return false;
+					if (triggername === "gainAfter" && event.getParent("loseAsync", true)) return false;
+					if (current.countCards("h") !== 1) return false;
+					let lostCount = 0;
+					let gainCount = 0;
+					if (triggername === "gainAfter") {
+						gainCount = event.getg ? event.getg(current).length : event.player === current ? event.cards?.length || 0 : 0;
+					} else {
+						lostCount = event.getl?.(current)?.hs?.length || 0;
+						gainCount = event.getg?.(current)?.length || 0;
+					}
+					if (lostCount === 0 && gainCount === 0) return false;
+					const beforeCount = 1 - gainCount + lostCount;
+					return beforeCount !== 1;
+				})
+				.sortBySeat();
+		},
+		filter(event, player, triggername, target) {
+			return get.info("xu_xunji").getCandidateSlots(player, target).length > 0;
+		},
+		logTarget(event, player, triggername, target) {
+			return target;
+		},
+		async cost(event, trigger, player) {
+			const target = event.indexedData;
+			const candidates = get.info("xu_xunji").getCandidateSlots(player, target);
+			if (!candidates.length) return;
+			const list = candidates.map(item => [get.type(item.name), "", item.name]);
+			const res = await player
+				.chooseButton([`寻机：是否对${get.translation(target)}视为使用一张牌？`, [list, "vcard"]])
+				.set("targetx", target)
+				.set("ai", button => {
+					const p = _status.event.player;
+					const t = _status.event.targetx;
+					return get.effect(t, { name: button.link[2], isCard: true }, p, p);
+				})
+				.forResult();
+			if (res?.bool && res.links?.length) {
+				const chosenName = res.links[0][2];
+				const matched = candidates.find(item => item.name === chosenName);
+				if (matched) {
+					event.result = {
+						bool: true,
+						targets: [target],
+						cost_data: matched,
+					};
+				}
+			}
+		},
+		async content(event, trigger, player) {
+			const target = event.targets?.[0];
+			const chosen = event.cost_data;
+			if (!target || !target.isIn() || !chosen?.name) return;
+			const vcard = {
+				name: chosen.name,
+				isCard: true,
+				storage: {
+					xu_yingmou: true,
+					xu_yingmou_owner: player.playerid,
+				},
+			};
+			// 无视距离；出牌阶段内【杀】遵循使用次数规则，回合外/非出牌阶段无次数限制
+			const checkUsable = chosen.name === "sha" && player.isPhaseUsing();
+			if (player.canUse(vcard, target, false, checkUsable)) {
+				if (checkUsable) {
+					await player.useCard(vcard, target);
+				} else {
+					await player.useCard(vcard, target, false);
+				}
+			}
+			// 结算后将【颖谋】对应槽位永久改为【杀】
+			if (player.hasSkill("xu_yingmou")) {
+				const slots = get.info("xu_yingmou").getSlots(player);
+				if (typeof chosen.index === "number" && slots[chosen.index] && slots[chosen.index] !== "sha") {
+					const oldName = slots[chosen.index];
+					slots[chosen.index] = "sha";
+					player.syncStorage("xu_yingmou");
+					player.markSkill("xu_yingmou");
+					game.log(player, "将【颖谋】中的", `#y【${get.translation(oldName)}】`, "改为了", "#y【杀】");
+				}
+			}
+		},
+		ai: {
+			threaten: 1.7,
+		},
+	},
 };

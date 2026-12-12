@@ -427,5 +427,16 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 		const p2 = isYin ? '<span class="bluetext">②体力</span>' : "②体力";
 		return `锁定技，转换技，每名角色限一次，当一名其他角色${p1}${p2}变化为0时，你删去【邀离】首项并令其将之调整至对应上限。若无可删项，你可将势力由神改为其他势力来发动。`;
 	},
+	xu_yingmou(player) {
+		const defaults = ["shunshou", "huogong", "guohe"];
+		const slots = Array.isArray(player?.storage?.xu_yingmou) && player.storage.xu_yingmou.length === 3 ? player.storage.xu_yingmou : defaults;
+		const listStr = slots
+			.map((name, idx) => {
+				const text = `【${get.translation(name)}】`;
+				return name !== defaults[idx] ? `<span class="bluetext">${text}</span>` : text;
+			})
+			.join("、");
+		return `出牌阶段限一次，你可令一名角色从${listStr}中选一张视为使用。若有红色牌因此被弃置，使用者摸两张牌。`;
+	},
 };
 export const dynamicTranslate = block;
