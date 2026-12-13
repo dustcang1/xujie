@@ -4298,7 +4298,7 @@ export default {
 		hiddenCard(player, name) {
 			const used = get.info("xu_rujing").getUsedNames(player);
 			if (used.includes(name)) return false;
-			return player.getCards("ej").some(c => get.type(c) !== "equip" && get.name(c, player) === name);
+			return player.getCards("ej").some(c => get.type(c, null, false) !== "equip" && get.name(c, false) === name);
 		},
 		getMaxEquipSlots(player) {
 			let maxEquipSlots = 0;
@@ -4524,13 +4524,23 @@ export default {
 			respondShan: true,
 			save: true,
 			skillTagFilter(player, tag) {
-				const used = get.info("xu_rujing").getUsedNames(player);
-				const nonEquips = player.getCards("ej").filter(c => get.type(c) !== "equip" && !used.includes(get.name(c, player)));
-				if (!nonEquips.length) return false;
-				if (tag === "respondSha") return nonEquips.some(c => get.name(c, player) === "sha");
-				if (tag === "respondShan") return nonEquips.some(c => get.name(c, player) === "shan");
-				if (tag === "save") return nonEquips.some(c => ["tao", "jiu"].includes(get.name(c, player)));
-				return true;
+				if (!player || player._xu_rujing_tag_checking) return false;
+				player._xu_rujing_tag_checking = true;
+				try {
+					const used = get.info("xu_rujing").getUsedNames(player);
+					const nonEquips = player.getCards("ej").filter(c => {
+						if (get.type(c, null, false) === "equip") return false;
+						const name = get.name(c, false);
+						return Boolean(name) && !used.includes(name);
+					});
+					if (!nonEquips.length) return false;
+					if (tag === "respondSha") return nonEquips.some(c => get.name(c, false) === "sha");
+					if (tag === "respondShan") return nonEquips.some(c => get.name(c, false) === "shan");
+					if (tag === "save") return nonEquips.some(c => ["tao", "jiu"].includes(get.name(c, false)));
+					return true;
+				} finally {
+					delete player._xu_rujing_tag_checking;
+				}
 			},
 			order: 7,
 			result: {
