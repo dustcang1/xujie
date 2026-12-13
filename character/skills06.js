@@ -4103,16 +4103,22 @@ export default {
 			const entryCardsByZone = new Map();
 			const resolvedZones = new Set();
 			for (const { zone, cards } of entries) {
+				let prevColor = rec[zone] || null;
 				let lastColor = null;
+				let colorDiff = false;
 				for (const card of cards) {
 					const color = get.color(card, player);
-					if (color === "red" || color === "black") lastColor = color;
+					if (color !== "red" && color !== "black") continue;
+					if (prevColor && prevColor !== color) {
+						colorDiff = true;
+					}
+					prevColor = color;
+					lastColor = color;
 				}
 				if (!lastColor) continue;
 				if (!entryCardsByZone.has(zone)) entryCardsByZone.set(zone, []);
 				entryCardsByZone.get(zone).addArray(cards);
-				const prevColor = rec[zone];
-				if (prevColor && prevColor !== lastColor && !resolvedZones.has(zone)) {
+				if (colorDiff && !resolvedZones.has(zone)) {
 					resolvedZones.add(zone);
 					triggersToResolve.push(zone);
 				}
@@ -4374,7 +4380,30 @@ export default {
 					}
 					if (toE.length && player.isIn()) {
 						for (const c of toE) {
-							if (get.type(c) === "equip" && player.canEquip(c, true)) {
+							if (!player.isIn()) break;
+							let maxEquipSlots = 0;
+							for (let i = 1; i <= 5; i++) {
+								if (!player.isDisabled(i)) maxEquipSlots++;
+							}
+							if (maxEquipSlots <= 0) {
+								await game.cardsDiscard([c]);
+								continue;
+							}
+							const isRealEquip = get.type(c) === "equip" && player.canEquip(c, true);
+							const willAutoReplace = isRealEquip && player.getEquips(get.subtype(c)).length > 0;
+							if (!willAutoReplace && player.countCards("e") >= maxEquipSlots) {
+								const repRes = await player
+									.chooseCard("e", true, `入靖：装备区已达上限（${maxEquipSlots}），请选择一张装备区内的牌顶替`)
+									.set("ai", card => 10 - (get.value(card, _status.event.player) || 0))
+									.forResult();
+								if (repRes?.bool && repRes.cards?.length) {
+									await player.loseToDiscardpile(repRes.cards);
+								} else {
+									await game.cardsDiscard([c]);
+									continue;
+								}
+							}
+							if (isRealEquip) {
 								await player.equip(c);
 							} else {
 								player.addVirtualEquip(get.autoViewAs(c, void 0, false), [c]);
