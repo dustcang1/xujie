@@ -4300,8 +4300,64 @@ export default {
 			if (used.includes(name)) return false;
 			return player.getCards("ej").some(c => get.type(c) !== "equip" && get.name(c, player) === name);
 		},
-		group: ["xu_rujing_record", "xu_rujing_cycle", "xu_rujing_judge_guard", "xu_rujing_round_clear"],
+		getMaxEquipSlots(player) {
+			let maxEquipSlots = 0;
+			for (let i = 1; i <= 5; i++) {
+				if (!player.isDisabled(i)) maxEquipSlots++;
+			}
+			return maxEquipSlots;
+		},
+		willAutoReplaceEquip(player, card) {
+			if (!card || get.type(card) !== "equip") return false;
+			const subtypes = typeof get.subtypes === "function" ? get.subtypes(card, false) : [get.subtype(card)].filter(Boolean);
+			if (!subtypes.length) return false;
+			return subtypes.some(sub => player.getEquips(sub).length > 0);
+		},
+		async ensureEquipCapacity(player, incomingCard) {
+			if (!player || !player.isIn()) return false;
+			const info = get.info("xu_rujing");
+			const maxEquipSlots = info.getMaxEquipSlots(player);
+			if (maxEquipSlots <= 0) return false;
+			if (info.willAutoReplaceEquip(player, incomingCard)) return true;
+			const currentCount = player.countCards("e");
+			if (currentCount < maxEquipSlots) return true;
+			const needRemove = currentCount - maxEquipSlots + 1;
+			const repRes = await player
+				.chooseCard("e", needRemove, true, `入靖：装备区已达上限（${maxEquipSlots}），请选择${get.cnNumber(needRemove)}张装备区内的牌顶替`)
+				.set("ai", card => 10 - (get.value(card, _status.event.player) || 0))
+				.forResult();
+			if (repRes?.bool && repRes.cards?.length) {
+				await player.loseToDiscardpile(repRes.cards);
+				return true;
+			}
+			return false;
+		},
+		group: ["xu_rujing_record", "xu_rujing_equip_limit", "xu_rujing_cycle", "xu_rujing_judge_guard", "xu_rujing_round_clear"],
 		subSkill: {
+			equip_limit: {
+				charlotte: true,
+				forced: true,
+				silent: true,
+				popup: false,
+				trigger: {
+					player: "equipBefore",
+				},
+				filter(event, player) {
+					const info = get.info("xu_rujing");
+					const maxEquipSlots = info.getMaxEquipSlots(player);
+					if (maxEquipSlots <= 0) return true;
+					if (info.willAutoReplaceEquip(player, event.card)) return false;
+					return player.countCards("e") >= maxEquipSlots;
+				},
+				async content(event, trigger, player) {
+					const ok = await get.info("xu_rujing").ensureEquipCapacity(player, trigger.card);
+					if (!ok) {
+						trigger.cancel();
+					}
+				},
+				sub: true,
+				sourceSkill: "xu_rujing",
+			},
 			record: {
 				charlotte: true,
 				forced: true,
@@ -4381,27 +4437,11 @@ export default {
 					if (toE.length && player.isIn()) {
 						for (const c of toE) {
 							if (!player.isIn()) break;
-							let maxEquipSlots = 0;
-							for (let i = 1; i <= 5; i++) {
-								if (!player.isDisabled(i)) maxEquipSlots++;
-							}
-							if (maxEquipSlots <= 0) {
+							const isRealEquip = get.type(c) === "equip" && player.canEquip(c, true);
+							const canPut = await get.info("xu_rujing").ensureEquipCapacity(player, isRealEquip ? c : null);
+							if (!canPut) {
 								await game.cardsDiscard([c]);
 								continue;
-							}
-							const isRealEquip = get.type(c) === "equip" && player.canEquip(c, true);
-							const willAutoReplace = isRealEquip && player.getEquips(get.subtype(c)).length > 0;
-							if (!willAutoReplace && player.countCards("e") >= maxEquipSlots) {
-								const repRes = await player
-									.chooseCard("e", true, `入靖：装备区已达上限（${maxEquipSlots}），请选择一张装备区内的牌顶替`)
-									.set("ai", card => 10 - (get.value(card, _status.event.player) || 0))
-									.forResult();
-								if (repRes?.bool && repRes.cards?.length) {
-									await player.loseToDiscardpile(repRes.cards);
-								} else {
-									await game.cardsDiscard([c]);
-									continue;
-								}
 							}
 							if (isRealEquip) {
 								await player.equip(c);

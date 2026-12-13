@@ -276,11 +276,20 @@ export async function precontent(config, pack) {
 				typeof game?.createEvent === "function" &&
 				game.hasPlayer?.(p => p.hasSkill("xu_chuanqing"))
 			) {
-				const next = game.createEvent("cardDestroyed", false, get.event());
-				next.card = this;
-				next.cards = [this];
-				next.sourceEvent = event;
-				next.setContent("emptyEvent");
+				const parent = get.event();
+				const existing = Array.isArray(parent?.next)
+					? parent.next.find(e => e && e.name === "cardDestroyed" && !e.finished)
+					: null;
+				if (existing) {
+					if (!Array.isArray(existing.cards)) existing.cards = existing.card ? [existing.card] : [];
+					existing.cards.add(this);
+				} else {
+					const next = game.createEvent("cardDestroyed", false, parent);
+					next.card = this;
+					next.cards = [this];
+					next.sourceEvent = event;
+					next.setContent("emptyEvent");
+				}
 			}
 			return res;
 		};
