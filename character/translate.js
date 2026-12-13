@@ -743,5 +743,11 @@ let block = {
 	xu_yingmou_info: "出牌阶段限一次，你可令一名角色从【顺手牵羊】、【火攻】、【过河拆桥】中选一张视为使用。若有红色牌因此被弃置，使用者摸两张牌。",
 	xu_xunji: "寻机",
 	xu_xunji_info: "当一名其他角色手牌变为1时，你可对其视为使用【颖谋】内的一张牌且那个牌名改为【杀】。<span style='text-decoration:line-through'>若因此【颖谋】牌名全为【杀】，此技能的【杀】改为随机普通锦囊牌。</span>",
+	xu_yan_caocao: "虚宴曹操",
+	xu_yan_caocao_prefix: "虚宴",
+	xu_lunxiong: "论雄",
+	xu_lunxiong_info: "出牌阶段限一次，你可以与一名本流程中未选择过的其他角色拼点（拼点时改为使用各自手牌中的随机一张牌）。拼点结算后你获得其拼点牌，然后你可以重复此流程；本流程中所有赢的其他角色获得“雄”直到你的下回合开始。若你以此法与所有其他角色拼点且均赢，你摸三张牌（本回合不计入手牌上限）。",
+	xu_lunxiong_xiong: "雄",
+	xu_lunxiong_xiong_info: "你对拥有“雄”的角色使用牌无距离限制；当其受到伤害时，你获得其一张牌，若为本轮首次，此伤害+1。",
 };
 export const translate = block;

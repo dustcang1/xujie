@@ -3685,4 +3685,322 @@ export default {
 			threaten: 1.6,
 		},
 	},
+	// 虚宴曹操 - 论雄
+	xu_lunxiong: {
+		audio: "ext:虚界/audio:2",
+		enable: "phaseUse",
+		usable: 1,
+		marktext: "雄",
+		intro: {
+			name: "论雄（雄）",
+			markcount(storage, player) {
+				const list = player.getStorage("xu_lunxiong_xiong");
+				return Array.isArray(list) ? list.length : 0;
+			},
+			content(storage, player) {
+				const list = player.getStorage("xu_lunxiong_xiong");
+				if (!Array.isArray(list) || !list.length) return "当前无“雄”目标";
+				const roundRec = player.storage.xu_lunxiong_round_hit;
+				const hitIds = roundRec && roundRec.round === game.roundNumber ? roundRec.targets : [];
+				const detail = list
+					.map(id => {
+						const p = game.findPlayer(cur => cur.playerid === id);
+						if (!p) return null;
+						const status = hitIds.includes(id) ? "本轮已触发加伤" : "本轮首伤+1待触发";
+						return `${get.translation(p)}（${status}）`;
+					})
+					.filter(Boolean);
+				return detail.length ? detail.join("<br>") : "当前无“雄”目标";
+			},
+		},
+		grantXiong(player, targets) {
+			const valid = (targets || []).filter(t => t && t.isIn() && t !== player);
+			if (!valid.length) return;
+			if (!Array.isArray(player.storage.xu_lunxiong_xiong)) {
+				player.storage.xu_lunxiong_xiong = [];
+			}
+			for (const t of valid) {
+				player.storage.xu_lunxiong_xiong.add(t.playerid);
+				if (!Array.isArray(t.storage.xu_lunxiong_owners)) {
+					t.storage.xu_lunxiong_owners = [];
+				}
+				t.storage.xu_lunxiong_owners.add(player.playerid);
+				t.syncStorage("xu_lunxiong_owners");
+				if (!t.hasSkill("xu_lunxiong_mark")) {
+					t.addSkill("xu_lunxiong_mark");
+				}
+				t.markSkill("xu_lunxiong_mark");
+			}
+			player.syncStorage("xu_lunxiong_xiong");
+			player.markSkill("xu_lunxiong");
+			game.log(valid, "获得了", player, "的", "#g“雄”");
+		},
+		clearXiong(player) {
+			const hadAny = Array.isArray(player.storage.xu_lunxiong_xiong) && player.storage.xu_lunxiong_xiong.length > 0;
+			delete player.storage.xu_lunxiong_xiong;
+			delete player.storage.xu_lunxiong_round_hit;
+			player.syncStorage("xu_lunxiong_xiong");
+			player.syncStorage("xu_lunxiong_round_hit");
+			player.unmarkSkill("xu_lunxiong");
+			const allPlayers = game.filterPlayer2 ? game.filterPlayer2() : game.players.slice();
+			for (const cur of allPlayers) {
+				if (Array.isArray(cur.storage?.xu_lunxiong_owners) && cur.storage.xu_lunxiong_owners.includes(player.playerid)) {
+					cur.storage.xu_lunxiong_owners.remove(player.playerid);
+					if (!cur.storage.xu_lunxiong_owners.length) {
+						delete cur.storage.xu_lunxiong_owners;
+						cur.syncStorage("xu_lunxiong_owners");
+						cur.unmarkSkill("xu_lunxiong_mark");
+						cur.removeSkill("xu_lunxiong_mark");
+					} else {
+						cur.syncStorage("xu_lunxiong_owners");
+						cur.markSkill("xu_lunxiong_mark");
+					}
+				}
+			}
+			if (hadAny) {
+				game.log(player, "的", "#g“雄”", "效果已结束");
+			}
+		},
+		onremove(player) {
+			get.info("xu_lunxiong").clearXiong(player);
+			player.removeGaintag("xu_lunxiong_limit");
+		},
+		filter(event, player) {
+			return game.hasPlayer(target => target !== player && player.canCompare(target));
+		},
+		selectTarget: 1,
+		filterTarget(card, player, target) {
+			return target !== player && player.canCompare(target);
+		},
+		async content(event, trigger, player) {
+			const selected = [];
+			const winners = [];
+			let allWon = true;
+			let compareCount = 0;
+			let currentTarget = event.target;
+
+			while (currentTarget && currentTarget.isIn() && player.isIn()) {
+				selected.add(currentTarget);
+				if (!player.canCompare(currentTarget)) {
+					allWon = false;
+					break;
+				}
+				const pCards = player.getCards("h");
+				const tCards = currentTarget.getCards("h");
+				if (!pCards.length || !tCards.length) {
+					allWon = false;
+					break;
+				}
+				const pCard = pCards[Math.floor(get.event().getRand() * pCards.length)];
+				const tCard = tCards[Math.floor(get.event().getRand() * tCards.length)];
+				const res = await player
+					.chooseToCompare(currentTarget)
+					.set("fixedResult", {
+						[player.playerid]: pCard,
+						[currentTarget.playerid]: tCard,
+					})
+					.forResult();
+				if (!res || res.cancelled) {
+					allWon = false;
+					break;
+				}
+				compareCount++;
+				if (res.bool) {
+					// 曹操赢
+				} else {
+					allWon = false;
+					if (res.winner && res.winner !== player) {
+						winners.add(res.winner);
+					}
+				}
+				// 拼点结算后你获得其拼点牌
+				const targetCard = res.target;
+				if (targetCard && get.owner(targetCard) !== player && ["o", "d", "h"].includes(get.position(targetCard, true))) {
+					await player.gain(targetCard, "gain2");
+				}
+				if (!player.isIn()) break;
+				const hasNext = game.hasPlayer(t => t !== player && !selected.includes(t) && player.canCompare(t));
+				if (!hasNext) break;
+
+				const nextRes = await player
+					.chooseTarget("论雄：是否继续选择一名未选择过的其他角色拼点？", (card, player, target) => {
+						const selectedList = _status.event.selectedTargets || [];
+						return target !== player && !selectedList.includes(target) && player.canCompare(target);
+					})
+					.set("selectedTargets", selected.slice())
+					.set("ai", target => {
+						const p = _status.event.player;
+						const att = get.attitude(p, target);
+						const hs = p.getCards("h");
+						if (!hs.length || att >= 0) return -1;
+						const maxNum = Math.max(...hs.map(c => get.number(c)));
+						return maxNum >= 8 ? 5 - att : 2 - att;
+					})
+					.forResult();
+				if (nextRes?.bool && nextRes.targets?.length) {
+					currentTarget = nextRes.targets[0];
+				} else {
+					currentTarget = null;
+				}
+			}
+
+			// 本流程中所有赢的其他角色获得“雄”直到你的下回合开始
+			if (player.isIn() && winners.length) {
+				get.info("xu_lunxiong").grantXiong(player, winners);
+			}
+
+			// 若你以此法与所有其他角色拼点且均赢，你摸三张牌（本回合不计入手牌上限）
+			if (player.isIn()) {
+				const otherPlayers = game.filterPlayer(t => t !== player && t.isIn());
+				if (otherPlayers.length > 0 && allWon && compareCount === selected.length && otherPlayers.every(t => selected.includes(t))) {
+					const drawnRes = await player.draw(3).forResult();
+					const drawnCards = Array.isArray(drawnRes) ? drawnRes : drawnRes?.cards || [];
+					if (drawnCards.length) {
+						player.addGaintag(drawnCards, "xu_lunxiong_limit");
+					}
+				}
+			}
+		},
+		mod: {
+			targetInRange(card, player, target) {
+				if (!target || player === target) return;
+				const list = player.getStorage("xu_lunxiong_xiong");
+				if (Array.isArray(list) && list.includes(target.playerid)) return true;
+			},
+			ignoredHandcard(card, player) {
+				if (card.hasGaintag("xu_lunxiong_limit")) return true;
+			},
+		},
+		group: ["xu_lunxiong_damage", "xu_lunxiong_clear_xiong", "xu_lunxiong_clear_limit"],
+		subSkill: {
+			damage: {
+				audio: "xu_lunxiong",
+				trigger: {
+					global: "damageBegin3",
+				},
+				forced: true,
+				filter(event, player) {
+					const target = event.player;
+					if (!target || !target.isIn() || event.num <= 0) return false;
+					const list = player.getStorage("xu_lunxiong_xiong");
+					return Array.isArray(list) && list.includes(target.playerid);
+				},
+				logTarget(event) {
+					return event.player;
+				},
+				async content(event, trigger, player) {
+					const target = trigger.player;
+					if (!target || !target.isIn()) return;
+					let rec = player.storage.xu_lunxiong_round_hit;
+					if (!rec || rec.round !== game.roundNumber) {
+						rec = { round: game.roundNumber, targets: [] };
+					}
+					const isFirstThisRound = !rec.targets.includes(target.playerid);
+					if (isFirstThisRound) {
+						rec.targets.push(target.playerid);
+						player.storage.xu_lunxiong_round_hit = rec;
+						player.syncStorage("xu_lunxiong_round_hit");
+						player.markSkill("xu_lunxiong");
+					}
+					if (target.countGainableCards(player, "he") > 0) {
+						await player.gainPlayerCard(target, "he", true);
+					}
+					if (isFirstThisRound) {
+						trigger.num++;
+						game.log(player, "的", "#g“雄”", "令", target, "受到的伤害+1");
+					}
+				},
+				sub: true,
+				sourceSkill: "xu_lunxiong",
+			},
+			clear_xiong: {
+				charlotte: true,
+				forced: true,
+				silent: true,
+				popup: false,
+				forceDie: true,
+				trigger: {
+					player: ["phaseBegin", "dieAfter"],
+					global: "dieAfter",
+				},
+				filter(event, player, triggername) {
+					const list = player.getStorage("xu_lunxiong_xiong");
+					if (!Array.isArray(list) || !list.length) return false;
+					if (event.player === player) return true;
+					return triggername === "dieAfter" && event.player && list.includes(event.player.playerid);
+				},
+				async content(event, trigger, player) {
+					if (trigger.player === player) {
+						get.info("xu_lunxiong").clearXiong(player);
+						return;
+					}
+					const dead = trigger.player;
+					if (dead && Array.isArray(player.storage.xu_lunxiong_xiong)) {
+						player.storage.xu_lunxiong_xiong.remove(dead.playerid);
+						if (!player.storage.xu_lunxiong_xiong.length) {
+							delete player.storage.xu_lunxiong_xiong;
+							player.syncStorage("xu_lunxiong_xiong");
+							player.unmarkSkill("xu_lunxiong");
+						} else {
+							player.syncStorage("xu_lunxiong_xiong");
+							player.markSkill("xu_lunxiong");
+						}
+					}
+				},
+				sub: true,
+				sourceSkill: "xu_lunxiong",
+			},
+			clear_limit: {
+				charlotte: true,
+				forced: true,
+				silent: true,
+				popup: false,
+				trigger: {
+					player: "phaseAfter",
+				},
+				async content(event, trigger, player) {
+					player.removeGaintag("xu_lunxiong_limit");
+				},
+				sub: true,
+				sourceSkill: "xu_lunxiong",
+			},
+			limit: {
+				name: "论雄",
+				sub: true,
+				sourceSkill: "xu_lunxiong",
+			},
+		},
+		ai: {
+			order: 8,
+			result: {
+				target(player, target) {
+					if (player === target || !player.canCompare(target)) return 0;
+					const hs = player.getCards("h");
+					if (!hs.length) return 0;
+					const att = get.attitude(player, target);
+					if (att >= 0) return -2;
+					const maxNum = Math.max(...hs.map(c => get.number(c)));
+					return maxNum >= 8 ? 5 : 3;
+				},
+			},
+			threaten: 1.8,
+		},
+	},
+	xu_lunxiong_mark: {
+		charlotte: true,
+		mark: true,
+		marktext: "雄",
+		intro: {
+			name: "雄",
+			content(storage, player) {
+				const owners = Array.isArray(player.storage?.xu_lunxiong_owners) ? player.storage.xu_lunxiong_owners : [];
+				const names = owners
+					.map(id => game.findPlayer(p => p.playerid === id))
+					.filter(Boolean)
+					.map(p => get.translation(p));
+				const ownerStr = names.length ? names.join("、") : "虚宴曹操";
+				return `${ownerStr}对你使用牌无距离限制；当你受到伤害时，${ownerStr}获得你一张牌，若为本轮首次，此伤害+1。`;
+			},
+		},
+	},
 };

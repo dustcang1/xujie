@@ -1,11 +1,11 @@
 {
-    "version":  "4.36",
-    "changelogId":  "4.36-20261213",
-    "updatedAt":  "2026-12-13 00:40:48",
+    "version":  "4.37",
+    "changelogId":  "4.37-20261213",
+    "updatedAt":  "2026-12-13 13:28:12",
     "notes":  [
                   "适配无名杀版本：1.11.6.2",
-                  "界面新增：扩展设置新增可折叠「鸣谢名单」，整合露头素材（@www）与各武将设计者统计，支持 PC 端悬停查看及手机端点击展开设计武将",
-                  "文案整理：统一虚吕蒙武将简介归属（设计：Kim御马）",
+                  "新增武将：虚宴曹操（魏，4体力，称号「对食论雄」，技能【论雄】，附完整技能与阵亡语音）",
+                  "文案补充：补全虚宴曹操武将简介（设计：鹡鸰）",
                   "欢迎进群（105822182）反馈 bug 与投稿"
               ],
     "files":  {
@@ -301,6 +301,10 @@
                                                      "size":  74814,
                                                      "hash":  "27e2163a6415"
                                                  },
+                  "audio/die/xu_yan_caocao.mp3":  {
+                                                      "size":  288473,
+                                                      "hash":  "b4d8f1e30667"
+                                                  },
                   "audio/die/xu_yan_lvdai.mp3":  {
                                                      "size":  59290,
                                                      "hash":  "59ec8b74d580"
@@ -1101,6 +1105,14 @@
                                                "size":  103462,
                                                "hash":  "07b4417932a7"
                                            },
+                  "audio/xu_lunxiong1.mp3":  {
+                                                 "size":  320864,
+                                                 "hash":  "359ac42da2f5"
+                                             },
+                  "audio/xu_lunxiong2.mp3":  {
+                                                 "size":  267575,
+                                                 "hash":  "948f14d1341e"
+                                             },
                   "audio/xu_lvecheng1.mp3":  {
                                                  "size":  95995,
                                                  "hash":  "8a580228222d"
@@ -2146,12 +2158,12 @@
                                        "hash":  "a987338ea936"
                                    },
                   "character/characterData.js":  {
-                                                     "size":  11856,
-                                                     "hash":  "0180c777e453"
+                                                     "size":  11989,
+                                                     "hash":  "6040aae0e931"
                                                  },
                   "character/characterIntro.js":  {
-                                                      "size":  3068,
-                                                      "hash":  "45ac28039afd"
+                                                      "size":  3103,
+                                                      "hash":  "0a7d42094760"
                                                   },
                   "character/characterReplace.js":  {
                                                         "size":  127,
@@ -2166,8 +2178,8 @@
                                                            "hash":  "7039c9fdebf1"
                                                        },
                   "character/characterTitle.js":  {
-                                                      "size":  2596,
-                                                      "hash":  "44c55cac3a34"
+                                                      "size":  2628,
+                                                      "hash":  "d7b39618b241"
                                                   },
                   "character/dynamicTranslate.js":  {
                                                         "size":  28365,
@@ -2210,12 +2222,12 @@
                                                 "hash":  "9251529b6af6"
                                             },
                   "character/skills06.js":  {
-                                                "size":  127491,
-                                                "hash":  "5a6a9719c2d6"
+                                                "size":  138301,
+                                                "hash":  "08d158b81efc"
                                             },
                   "character/translate.js":  {
-                                                 "size":  68819,
-                                                 "hash":  "49abbcc44d20"
+                                                 "size":  69538,
+                                                 "hash":  "a1c5321c5a0f"
                                              },
                   "extension.js":  {
                                        "size":  1143,
@@ -2573,6 +2585,10 @@
                                                            "size":  384931,
                                                            "hash":  "c7e8bdbbd82b"
                                                        },
+                  "image/character/xu_yan_caocao.jpg":  {
+                                                            "size":  352181,
+                                                            "hash":  "b1f8c5c66623"
+                                                        },
                   "image/character/xu_yan_lvdai.jpg":  {
                                                            "size":  372909,
                                                            "hash":  "728225da1288"
@@ -2647,7 +2663,7 @@
                                                     },
                   "info.json":  {
                                     "size":  1072,
-                                    "hash":  "58382e6a7eaf"
+                                    "hash":  "3e04b4da3871"
                                 },
                   "LICENSE":  {
                                   "size":  35147,
@@ -2666,8 +2682,8 @@
                                          "hash":  "77ec657fe1ad"
                                      },
                   "main/content.js":  {
-                                          "size":  1559,
-                                          "hash":  "6361431479e2"
+                                          "size":  1575,
+                                          "hash":  "cd6dcc8d7ff9"
                                       },
                   "main/func/path.js":  {
                                             "size":  13172,
@@ -2702,12 +2718,12 @@
                                     "hash":  "e3b0c44298fc"
                                 },
                   "update.js":  {
-                                    "size":  473,
-                                    "hash":  "dc56906655c7"
+                                    "size":  433,
+                                    "hash":  "2d1c8467c977"
                                 },
                   "version.js":  {
                                      "size":  28,
-                                     "hash":  "6d0e09e62036"
+                                     "hash":  "12248307a568"
                                  }
               }
 }

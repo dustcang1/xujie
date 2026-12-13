@@ -90,5 +90,6 @@ let block = {
 	xu_xin_zhugedan: "一剑而斥",
 	xu_xin_dengai: "矫然的壮士",
 	xu_pangtong: "凤智舛途",
+	xu_yan_caocao: "对食论雄",
 };
 export const characterTitle = block;
