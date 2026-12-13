@@ -710,6 +710,15 @@ const block = {
 		skills: ["xu_lunxiong"],
 		names: "曹|操",
 	},
+	xu_weihuacun: {
+		sex: "female",
+		group: "xu_xijin",
+		hp: 3,
+		maxHp: 3,
+		hujia: 0,
+		skills: ["xu_dengzhai", "xu_rujing", "xu_cunshen", "xu_chuanqing"],
+		names: "魏|华存",
+	},
 };
 
 export const characterData = block;

@@ -1,0 +1,20 @@
+/* 西晋势力：武将牌右上角与局内势力角标（与官方群/魏/吴/神风格一致） */
+.button.character.newstyle > .identity[data-nature="xu_xijin"],
+.player .identity[data-color="xu_xijin"] > div {
+	font-family: "huangcao", "xinwei";
+	color: #f4fbff;
+	font-size: 16px;
+	line-height: 15px;
+	width: 18px;
+	white-space: normal;
+	word-break: break-all;
+	text-align: center;
+	text-shadow:
+		black 0 0 1px,
+		rgba(85, 185, 240, 0.95) 0 0 2px,
+		rgba(85, 185, 240, 0.85) 0 0 5px,
+		rgba(110, 200, 245, 0.7) 0 0 10px;
+}
+.identitycircle > div > div[data-color="xu_xijin"] {
+	background-image: radial-gradient(circle at bottom left, rgb(180, 228, 250), rgb(110, 185, 232));
+}

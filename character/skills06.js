@@ -4003,4 +4003,661 @@ export default {
 			},
 		},
 	},
+	// 虚魏华存 - 登斋 / 入靖 / 存神 / 传清
+	xu_dengzhai: {
+		audio: "ext:虚界/audio:3",
+		priority: 1,
+		locked: true,
+		forced: true,
+		mark: true,
+		marktext: "斋",
+		zoneNames: {
+			h: "手牌区",
+			e: "装备区",
+			j: "判定区",
+			x: "武将牌上区域",
+			s: "特殊区域",
+		},
+		intro: {
+			name: "登斋",
+			content(storage, player) {
+				const rec = player.storage.xu_dengzhai || {};
+				const names = get.info("xu_dengzhai").zoneNames;
+				const colorMap = { red: "红色", black: "黑色" };
+				return Object.keys(names)
+					.map(z => `${names[z]}：${colorMap[rec[z]] || "无"}`)
+					.join("<br>");
+			},
+		},
+		init(player) {
+			if (!player.storage.xu_dengzhai || typeof player.storage.xu_dengzhai !== "object") {
+				player.storage.xu_dengzhai = {};
+			}
+			player.markSkill("xu_dengzhai");
+		},
+		onremove(player) {
+			delete player.storage.xu_dengzhai;
+			player.syncStorage("xu_dengzhai");
+			player.unmarkSkill("xu_dengzhai");
+		},
+		getEnteredByZone(event, player, triggername) {
+			const result = [];
+			if (!event || !player) return result;
+			if (triggername === "gainAfter") {
+				if (event.player === player && Array.isArray(event.cards) && event.cards.length) {
+					result.push({ zone: "h", cards: event.cards.slice() });
+				}
+			} else if (triggername === "equipAfter") {
+				if (event.player === player) {
+					const cs =
+						event.card && get.itemtype(event.card) === "card"
+							? [event.card]
+							: Array.isArray(event.cards) && event.cards.length
+								? event.cards.slice()
+								: event.card
+									? [event.card]
+									: [];
+					if (cs.length) result.push({ zone: "e", cards: cs });
+				}
+			} else if (triggername === "addJudgeAfter") {
+				if (event.player === player) {
+					const cs = event.card ? [event.card] : Array.isArray(event.cards) ? event.cards.slice() : [];
+					if (cs.length) result.push({ zone: "j", cards: cs });
+				}
+			} else if (triggername === "addToExpansionAfter") {
+				if (event.player === player && Array.isArray(event.cards) && event.cards.length) {
+					result.push({ zone: "x", cards: event.cards.slice() });
+				}
+			} else if (triggername === "xuVirtualZoneEnter") {
+				if (event.player === player && event.zone && Array.isArray(event.cards) && event.cards.length) {
+					result.push({ zone: event.zone, cards: event.cards.slice() });
+				}
+			} else if (triggername === "loseAfter" || triggername === "loseAsyncAfter") {
+				if (triggername === "loseAfter" && event.getParent("loseAsync", true)) return result;
+				if (event.xu_destroying || event.getParent()?.xu_destroying) return result;
+				const l = event.getl?.(player);
+				if (l && Array.isArray(l.ss) && l.ss.length) {
+					result.push({ zone: "s", cards: l.ss.slice() });
+				}
+			}
+			return result;
+		},
+		trigger: {
+			global: ["gainAfter", "equipAfter", "addJudgeAfter", "addToExpansionAfter", "loseAfter", "loseAsyncAfter", "xuVirtualZoneEnter"],
+		},
+		filter(event, player, triggername) {
+			const entries = get.info("xu_dengzhai").getEnteredByZone(event, player, triggername);
+			return entries.length > 0;
+		},
+		async content(event, trigger, player) {
+			const info = get.info("xu_dengzhai");
+			const entries = info.getEnteredByZone(trigger, player, event.triggername);
+			if (!entries.length) return;
+			if (!player.storage.xu_dengzhai || typeof player.storage.xu_dengzhai !== "object") {
+				player.storage.xu_dengzhai = {};
+			}
+			const rec = player.storage.xu_dengzhai;
+			let stateChanged = false;
+			const triggersToResolve = [];
+
+			const entryCardsByZone = new Map();
+			const resolvedZones = new Set();
+			for (const { zone, cards } of entries) {
+				let lastColor = null;
+				for (const card of cards) {
+					const color = get.color(card, player);
+					if (color === "red" || color === "black") lastColor = color;
+				}
+				if (!lastColor) continue;
+				if (!entryCardsByZone.has(zone)) entryCardsByZone.set(zone, []);
+				entryCardsByZone.get(zone).addArray(cards);
+				const prevColor = rec[zone];
+				if (prevColor && prevColor !== lastColor && !resolvedZones.has(zone)) {
+					resolvedZones.add(zone);
+					triggersToResolve.push(zone);
+				}
+				if (rec[zone] !== lastColor) {
+					rec[zone] = lastColor;
+					stateChanged = true;
+				}
+			}
+
+			if (stateChanged) {
+				player.syncStorage("xu_dengzhai");
+				player.markSkill("xu_dengzhai");
+			}
+
+			for (const zone of triggersToResolve) {
+				if (!player.isIn()) break;
+				const zoneCards =
+					zone === "s" && entryCardsByZone.has("s") ? entryCardsByZone.get("s") : player.getCards(zone);
+				if (!zoneCards.length) continue;
+				const suits = zoneCards.map(c => get.suit(c, player)).filter(Boolean).unique();
+				if (!suits.length) continue;
+
+				let chosenSuit = suits[0];
+				if (suits.length > 1) {
+					const zoneLabel = info.zoneNames[zone] || zone;
+					const res = await player
+						.chooseControl(...suits)
+						.set("prompt", `登斋：选择要销毁${zoneLabel}内的一种花色`)
+						.set("targetZone", zone)
+						.set("ai", () => {
+							const evt = _status.event;
+							const p = evt.player;
+							const z = evt.targetZone;
+							const controls = evt.controls || [];
+							const all = p.getCards(z);
+							let bestSuit = controls[0];
+							let bestScore = Infinity;
+							for (const s of controls) {
+								const matched = all.filter(c => get.suit(c, p) === s);
+								let score = 0;
+								for (const c of matched) {
+									if (z === "j" || get.name(c, p) === "du") score -= 5;
+									else score += get.value(c, p) || 1;
+								}
+								if (score < bestScore) {
+									bestScore = score;
+									bestSuit = s;
+								}
+							}
+							return bestSuit;
+						})
+						.forResult();
+					if (res?.control && suits.includes(res.control)) {
+						chosenSuit = res.control;
+					}
+				}
+
+				const toDestroy = zoneCards.filter(c => get.suit(c, player) === chosenSuit);
+				if (!toDestroy.length) continue;
+
+				if (zone !== "s") {
+					await player.lose(toDestroy, ui.special).set("getlx", false).set("xu_destroying", true);
+				}
+				for (const c of toDestroy) {
+					if (typeof c.selfDestroy === "function") {
+						c.selfDestroy(event);
+					} else {
+						c._selfDestroyed = true;
+						c.fix();
+						c.delete();
+						game.log(c, "被销毁了");
+					}
+				}
+				game.log(player, "通过", "#g【登斋】", "销毁了", info.zoneNames[zone] || zone, "内所有", `#y${get.translation(chosenSuit)}`, "牌");
+			}
+		},
+		ai: {
+			threaten: 1.5,
+		},
+	},
+	xu_rujing: {
+		audio: "ext:虚界/audio:3",
+		locked: true,
+		enable: ["chooseToUse", "chooseToRespond"],
+		position: "ej",
+		marktext: "靖",
+		intro: {
+			name: "入靖（本轮已用）",
+			markcount(storage, player) {
+				return get.info("xu_rujing").getUsedNames(player).length;
+			},
+			content(storage, player) {
+				const names = get.info("xu_rujing").getUsedNames(player);
+				if (!names.length) return "本轮尚未从装备区/判定区使用或打出牌";
+				return "本轮已使用/打出：" + names.map(n => `【${get.translation(n)}】`).join("、");
+			},
+		},
+		getUsedNames(player) {
+			const rec = player.storage.xu_rujing_used;
+			if (!rec || rec.round !== game.roundNumber || !Array.isArray(rec.names)) return [];
+			return rec.names;
+		},
+		recordUsedName(player, name) {
+			if (!name) return;
+			if (!player.storage.xu_rujing_used || player.storage.xu_rujing_used.round !== game.roundNumber) {
+				player.storage.xu_rujing_used = { round: game.roundNumber, names: [] };
+			}
+			player.storage.xu_rujing_used.names.add(name);
+			player.syncStorage("xu_rujing_used");
+			player.markSkill("xu_rujing");
+		},
+		onremove(player) {
+			delete player.storage.xu_rujing_used;
+			player.syncStorage("xu_rujing_used");
+			player.unmarkSkill("xu_rujing");
+		},
+		filter(event, player) {
+			const used = get.info("xu_rujing").getUsedNames(player);
+			return player.getCards("ej").some(card => {
+				if (get.type(card) === "equip") return false;
+				const name = get.name(card, player);
+				if (used.includes(name)) return false;
+				const origFilter = event._backup ? event._backup.filterCard : event.filterCard;
+				if (typeof origFilter === "function") {
+					const vcard = {
+						name,
+						nature: get.nature(card, player),
+						suit: get.suit(card, player),
+						number: get.number(card, player),
+						isCard: true,
+					};
+					return origFilter.call(event, vcard, player, event);
+				}
+				return true;
+			});
+		},
+		filterCard(card, player) {
+			if (get.type(card) === "equip") return false;
+			const name = get.name(card, player);
+			const used = get.info("xu_rujing").getUsedNames(player);
+			if (used.includes(name)) return false;
+			const evt = _status.event;
+			const origFilter = evt?._backup ? evt._backup.filterCard : evt?.filterCard;
+			if (typeof origFilter === "function") {
+				const vcard = {
+					name,
+					nature: get.nature(card, player),
+					suit: get.suit(card, player),
+					number: get.number(card, player),
+					isCard: true,
+				};
+				return origFilter.call(evt, vcard, player, evt);
+			}
+			return true;
+		},
+		viewAs(cards, player) {
+			if (!cards || !cards.length) return null;
+			const card = cards[0];
+			return {
+				name: get.name(card, player),
+				nature: get.nature(card, player),
+				suit: get.suit(card, player),
+				number: get.number(card, player),
+				isCard: true,
+			};
+		},
+		onuse(result, player) {
+			if (result?.card?.name) {
+				get.info("xu_rujing").recordUsedName(player, result.card.name);
+			}
+		},
+		onrespond(result, player) {
+			if (result?.card?.name) {
+				get.info("xu_rujing").recordUsedName(player, result.card.name);
+			}
+		},
+		hiddenCard(player, name) {
+			const used = get.info("xu_rujing").getUsedNames(player);
+			if (used.includes(name)) return false;
+			return player.getCards("ej").some(c => get.type(c) !== "equip" && get.name(c, player) === name);
+		},
+		group: ["xu_rujing_record", "xu_rujing_cycle", "xu_rujing_judge_guard", "xu_rujing_round_clear"],
+		subSkill: {
+			record: {
+				charlotte: true,
+				forced: true,
+				silent: true,
+				popup: false,
+				firstDo: true,
+				trigger: {
+					global: ["loseAfter", "loseAsyncAfter"],
+				},
+				filter(event, player, triggername) {
+					if (triggername === "loseAfter" && event.getParent("loseAsync", true)) return false;
+					if (event.xu_destroying || event.getParent()?.xu_destroying) return false;
+					if (event.position !== ui.ordering) return false;
+					const l = event.getl?.(player);
+					return Boolean(l && (l.hs?.length || l.es?.length || l.js?.length));
+				},
+				async content(event, trigger, player) {
+					const l = trigger.getl?.(player);
+					if (!l) return;
+					for (const c of l.hs || []) {
+						c._xu_rujing_from = { playerid: player.playerid, zone: "h" };
+					}
+					for (const c of l.es || []) {
+						c._xu_rujing_from = { playerid: player.playerid, zone: "e" };
+					}
+					for (const c of l.js || []) {
+						c._xu_rujing_from = { playerid: player.playerid, zone: "j" };
+					}
+				},
+				sub: true,
+				sourceSkill: "xu_rujing",
+			},
+			cycle: {
+				audio: "xu_rujing",
+				forced: true,
+				trigger: {
+					global: ["orderingDiscardBefore", "cardsDiscardBefore"],
+				},
+				getCycleCards(event, player, triggername) {
+					const pool =
+						triggername === "orderingDiscardBefore"
+							? event.relatedEvent?.orderingCards || []
+							: event.cards || [];
+					return pool.filter(
+						card =>
+							card &&
+							get.position(card, true) === "o" &&
+							card._xu_rujing_from?.playerid === player.playerid &&
+							["h", "e", "j"].includes(card._xu_rujing_from.zone)
+					);
+				},
+				filter(event, player, triggername) {
+					return get.info("xu_rujing_cycle").getCycleCards(event, player, triggername).length > 0;
+				},
+				async content(event, trigger, player) {
+					const matched = get.info("xu_rujing_cycle").getCycleCards(trigger, player, event.triggername);
+					if (!matched.length) return;
+					const pool =
+						event.triggername === "orderingDiscardBefore"
+							? trigger.relatedEvent?.orderingCards
+							: trigger.cards;
+					const toH = [];
+					const toE = [];
+					const toJ = [];
+					// 先收集再统一从待弃牌数组中剔除，避免遍历过程中改动正在被引擎遍历的数组
+					if (Array.isArray(pool)) {
+						for (const c of matched.slice()) pool.remove(c);
+					}
+					for (const c of matched) {
+						const prevZone = c._xu_rujing_from.zone;
+						delete c._xu_rujing_from;
+						delete c._xu_rujing_judge;
+						if (prevZone === "h") toE.push(c);
+						else if (prevZone === "e") toJ.push(c);
+						else if (prevZone === "j") toH.push(c);
+					}
+					if (toE.length && player.isIn()) {
+						for (const c of toE) {
+							if (get.type(c) === "equip" && player.canEquip(c, true)) {
+								await player.equip(c);
+							} else {
+								player.addVirtualEquip(get.autoViewAs(c, void 0, false), [c]);
+								game.log(player, "将", c, "置入了装备区");
+								const next = game.createEvent("xuVirtualZoneEnter", false, get.event());
+								next.player = player;
+								next.zone = "e";
+								next.cards = [c];
+								next.setContent("emptyEvent");
+								await next;
+							}
+						}
+					}
+					if (toJ.length && player.isIn()) {
+						for (const c of toJ) {
+							player.addVirtualJudge(get.autoViewAs(c, void 0, false), [c]);
+							c._xu_rujing_judge = true;
+							game.log(player, "将", c, "置入了判定区");
+							const next = game.createEvent("xuVirtualZoneEnter", false, get.event());
+							next.player = player;
+							next.zone = "j";
+							next.cards = [c];
+							next.setContent("emptyEvent");
+							await next;
+						}
+					}
+					if (toH.length && player.isIn()) {
+						await player.gain(toH, "gain2");
+					}
+				},
+				sub: true,
+				sourceSkill: "xu_rujing",
+			},
+			judge_guard: {
+				charlotte: true,
+				forced: true,
+				silent: true,
+				popup: false,
+				firstDo: true,
+				trigger: {
+					player: "phaseJudge",
+				},
+				filter(event, player) {
+					// 仅处理由【入靖】放入判定区、且不是延时锦囊的牌
+					const card = event.card;
+					if (!card || !card._xu_rujing_judge) return false;
+					return get.type(card) !== "delay";
+				},
+				async content(event, trigger, player) {
+					const card = trigger.card;
+					if (card) delete card._xu_rujing_judge;
+					// nojudge 跳过判定，cancelled 跳过该牌本身的结算（引擎每张牌前会重置 cancelled）
+					trigger.nojudge = true;
+					trigger.cancelled = true;
+				},
+				sub: true,
+				sourceSkill: "xu_rujing",
+			},
+			round_clear: {
+				charlotte: true,
+				forced: true,
+				silent: true,
+				popup: false,
+				trigger: {
+					global: "roundStart",
+				},
+				async content(event, trigger, player) {
+					delete player.storage.xu_rujing_used;
+					player.syncStorage("xu_rujing_used");
+					player.unmarkSkill("xu_rujing");
+				},
+				sub: true,
+				sourceSkill: "xu_rujing",
+			},
+		},
+		ai: {
+			respondSha: true,
+			respondShan: true,
+			save: true,
+			skillTagFilter(player, tag) {
+				const used = get.info("xu_rujing").getUsedNames(player);
+				const nonEquips = player.getCards("ej").filter(c => get.type(c) !== "equip" && !used.includes(get.name(c, player)));
+				if (!nonEquips.length) return false;
+				if (tag === "respondSha") return nonEquips.some(c => get.name(c, player) === "sha");
+				if (tag === "respondShan") return nonEquips.some(c => get.name(c, player) === "shan");
+				if (tag === "save") return nonEquips.some(c => ["tao", "jiu"].includes(get.name(c, player)));
+				return true;
+			},
+			order: 7,
+			result: {
+				player: 1,
+			},
+			threaten: 1.6,
+		},
+	},
+	xu_cunshen: {
+		audio: "ext:虚界/audio:3",
+		priority: -1,
+		locked: true,
+		forced: true,
+		zhuanhuanji: true,
+		mark: true,
+		marktext: "☯",
+		intro: {
+			content(storage, player) {
+				return player.storage.xu_cunshen
+					? "当前为阴态：令一名其他角色获得【登斋】直至其下回合结束"
+					: "当前为阳态：令一名其他角色获得【入靖】直至其下回合结束";
+			},
+		},
+		isSameSuitZone(player, zone) {
+			const cards = player.getCards(zone);
+			if (!cards.length) return false;
+			const suits = cards.map(c => get.suit(c, player)).filter(s => s && s !== "none");
+			if (suits.length !== cards.length) return false;
+			return suits.unique().length === 1;
+		},
+		getTriggeredZones(event, player, triggername) {
+			const zones = [];
+			if (!event || !player) return zones;
+			if (triggername === "gainAfter") {
+				if (event.player === player && Array.isArray(event.cards) && event.cards.length) zones.add("h");
+			} else if (triggername === "equipAfter") {
+				if (event.player === player) zones.add("e");
+			} else if (triggername === "addJudgeAfter") {
+				if (event.player === player) zones.add("j");
+			} else if (triggername === "xuVirtualZoneEnter") {
+				if (event.player === player && ["j", "h", "e"].includes(event.zone)) zones.add(event.zone);
+			} else if (triggername === "loseAfter" || triggername === "loseAsyncAfter") {
+				if (triggername === "loseAfter" && event.getParent("loseAsync", true)) return zones;
+				const l = event.getl?.(player);
+				if (l?.js?.length) zones.add("j");
+				if (l?.hs?.length) zones.add("h");
+				if (l?.es?.length) zones.add("e");
+			}
+			const order = ["j", "h", "e"];
+			return order.filter(z => zones.includes(z) && get.info("xu_cunshen").isSameSuitZone(player, z));
+		},
+		grantUntilNextTurnEnd(target, skill) {
+			if (!target || !target.isIn()) return;
+			const hadNative = target.hasSkill(skill, null, false, false) && !target.storage?.xu_cunshen_temp?.[skill];
+			if (!hadNative) {
+				target.addSkill(skill);
+			}
+			if (!target.storage.xu_cunshen_temp) {
+				target.storage.xu_cunshen_temp = {};
+			}
+			target.storage.xu_cunshen_temp[skill] = {
+				skipCurrentTurn: _status.currentPhase === target,
+				hadNative,
+			};
+			if (!target.hasSkill("xu_cunshen_cleanup")) {
+				target.addSkill("xu_cunshen_cleanup");
+			}
+		},
+		trigger: {
+			global: ["gainAfter", "loseAfter", "loseAsyncAfter", "equipAfter", "addJudgeAfter", "xuVirtualZoneEnter"],
+		},
+		filter(event, player, triggername) {
+			if (!game.hasPlayer(t => t !== player && t.isIn())) return false;
+			return get.info("xu_cunshen").getTriggeredZones(event, player, triggername).length > 0;
+		},
+		async content(event, trigger, player) {
+			const info = get.info("xu_cunshen");
+			const zones = info.getTriggeredZones(trigger, player, event.triggername);
+			const zoneLabels = { j: "天（判定区）", h: "地（手牌区）", e: "人（装备区）" };
+
+			// 每次触发只判定一个区域，避免同一时机连续转换/连续指定目标
+			const zone = zones[0];
+			if (!zone) return;
+			if (!player.isIn()) return;
+			if (!info.isSameSuitZone(player, zone)) return;
+			if (!game.hasPlayer(t => t !== player && t.isIn())) return;
+
+			const isYin = !!player.storage.xu_cunshen;
+			const skillToGrant = isYin ? "xu_dengzhai" : "xu_rujing";
+			const res = await player
+				.chooseTarget(
+					`存神（${zoneLabels[zone]}花色相同）：令一名其他角色获得【${get.translation(skillToGrant)}】直至其下回合结束`,
+					true,
+					(card, player, target) => target !== player && target.isIn()
+				)
+				.set("grantSkill", skillToGrant)
+				.set("ai", target => {
+					const evt = _status.event;
+					const p = evt.player;
+					const sk = evt.grantSkill;
+					const att = get.attitude(p, target);
+					if (sk === "xu_rujing") return att > 0 ? att + 2 : -1;
+					return att < 0 ? 2 - att : 0.5;
+				})
+				.forResult();
+
+			if (!res?.bool || !res.targets?.length) return;
+			const target = res.targets[0];
+			if (!target || !target.isIn()) return;
+
+			info.grantUntilNextTurnEnd(target, skillToGrant);
+			player.line(target, "green");
+			game.log(player, "令", target, "获得了", `#g【${get.translation(skillToGrant)}】`, "直至其下回合结束");
+
+			player.changeZhuanhuanji("xu_cunshen");
+			player.syncStorage("xu_cunshen");
+			player.markSkill("xu_cunshen");
+		},
+		ai: {
+			threaten: 1.5,
+		},
+	},
+	xu_cunshen_cleanup: {
+		charlotte: true,
+		forced: true,
+		silent: true,
+		popup: false,
+		trigger: {
+			player: "phaseAfter",
+			global: "dieAfter",
+		},
+		filter(event, player, triggername) {
+			if (triggername === "dieAfter") return event.player === player;
+			// 仅在整回合结束时（_status.currentPhase 尚未清除）清理，避免小阶段误移除
+			return _status.currentPhase === player;
+		},
+		async content(event, trigger, player) {
+			const map = player.storage.xu_cunshen_temp;
+			if (!map || typeof map !== "object") {
+				player.removeSkill("xu_cunshen_cleanup");
+				return;
+			}
+			for (const sk of Object.keys(map)) {
+				const rec = map[sk];
+				if (rec.skipCurrentTurn) {
+					rec.skipCurrentTurn = false;
+					continue;
+				}
+				if (!rec.hadNative && player.hasSkill(sk)) {
+					player.removeSkill(sk);
+					game.log(player, "失去了", `#g【${get.translation(sk)}】`);
+				}
+				delete map[sk];
+			}
+			if (!Object.keys(map).length) {
+				delete player.storage.xu_cunshen_temp;
+				player.removeSkill("xu_cunshen_cleanup");
+			}
+		},
+	},
+	xu_chuanqing: {
+		audio: "ext:虚界/audio:3",
+		locked: true,
+		forced: true,
+		trigger: {
+			global: "cardDestroyed",
+		},
+		filter(event) {
+			const count = Array.isArray(event.cards) && event.cards.length ? event.cards.length : event.card ? 1 : 0;
+			return count > 0;
+		},
+		async content(event, trigger, player) {
+			const count = Array.isArray(trigger.cards) && trigger.cards.length ? trigger.cards.length : trigger.card ? 1 : 0;
+			if (count <= 0) return;
+			const pool = Array.isArray(lib.inpile) && lib.inpile.length ? lib.inpile : ["sha"];
+			const suits = ["spade", "heart", "club", "diamond"];
+			const generated = [];
+			const rnd = get.event();
+			for (let i = 0; i < count; i++) {
+				// 用带下标的 key，保证每张牌独立随机（无 key 时 getRand 会返回同一个缓存值）
+				const name = pool[Math.floor(rnd.getRand(`cq_${i}_name`) * pool.length)] || "sha";
+				const suit = suits[Math.floor(rnd.getRand(`cq_${i}_suit`) * suits.length)] || "spade";
+				const number = Math.floor(rnd.getRand(`cq_${i}_num`) * 13) + 1;
+				const card = game.createCard(name, suit, number);
+				if (card) generated.push(card);
+			}
+			if (!generated.length) return;
+			if (typeof game.updateRoundNumber === "function") {
+				game.updateRoundNumber();
+			}
+			// 走标准牌堆流程（默认追加至牌堆底），兼容无 ui.cardPile 的情况
+			await game.cardsGotoPile(generated);
+			game.log(player, "发动了", "#g【传清】", "，在牌堆底生成了", get.cnNumber(generated.length), "张随机牌");
+		},
+		ai: {
+			threaten: 1.2,
+		},
+	},
 };

@@ -6,13 +6,14 @@ import { update } from "../update.js";
 import { VERSION as xuVersion } from "../version.js";
 import { openXuHotUpdater } from "./updater.js";
 
-const xuGroupOrder = ["wei", "shu", "wu", "qun", "jin", "shen", "devil"];
+const xuGroupOrder = ["wei", "shu", "wu", "qun", "jin", "xu_xijin", "shen", "devil"];
 const xuGroupMeta = {
 	wei: { label: "魏", color: "#5c9ce6" },
 	shu: { label: "蜀", color: "#e6685c" },
 	wu: { label: "吴", color: "#67c26f" },
 	qun: { label: "群", color: "#d4d4d4" },
 	jin: { label: "晋", color: "#b37feb" },
+	xu_xijin: { label: "西晋", color: "#87d7ff" },
 	shen: { label: "神", color: "#ffd700" },
 	devil: { label: "魔", color: "#d44b7a" },
 };

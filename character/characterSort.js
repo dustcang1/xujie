@@ -9,6 +9,7 @@ const groupMapping = {
     'jin': 'xu_groupjin',
     'shen': 'xu_groupshen',
     'devil': 'xu_groupdevil',
+    'xu_xijin': 'xu_groupxu_xijin',
     // 其他未匹配的全部归入群雄
 };
 
@@ -25,6 +26,7 @@ function generateCharacterSort() {
         xu_groupwu: [],
         xu_groupqun: [],
         xu_groupjin: [],
+        xu_groupxu_xijin: [],
     };
 
     // 遍历所有武将

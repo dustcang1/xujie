@@ -229,6 +229,11 @@ export async function precontent(config, pack) {
 	game.addGroup("xu_chu", "楚", {
 		color: [255, 125, 64, 1],
 	});
+	game.addGroup("xu_xijin", "西晋", {
+		color: [135, 215, 255, 1],
+		image: "ext:虚界/image/card/group_xu_xijin.png",
+	});
+	lib.init.css(lib.assetURL + "extension/虚界", "extension");
 	lib.poptip.add({
 		id: "rule_xu_heshi",
 		name: "合适时机",
@@ -259,6 +264,27 @@ export async function precontent(config, pack) {
 		}
 		return xu_yan_removeSkill.call(this, skill);
 	};
+	if (lib.element?.Card?.prototype && !window.__xuSelfDestroyWrapped) {
+		window.__xuSelfDestroyWrapped = true;
+		const orig = lib.element.Card.prototype.selfDestroy;
+		lib.element.Card.prototype.selfDestroy = function (event) {
+			const was = !!this._selfDestroyed;
+			const res = orig.apply(this, arguments);
+			if (
+				!was &&
+				this._selfDestroyed &&
+				typeof game?.createEvent === "function" &&
+				game.hasPlayer?.(p => p.hasSkill("xu_chuanqing"))
+			) {
+				const next = game.createEvent("cardDestroyed", false, get.event());
+				next.card = this;
+				next.cards = [this];
+				next.sourceEvent = event;
+				next.setContent("emptyEvent");
+			}
+			return res;
+		};
+	}
 
     if (!lib.TGtool) lib.TGtool = {};
     lib.TGtool.phaseControl = phaseControl;
