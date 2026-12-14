@@ -3186,7 +3186,9 @@ export default {
 					.chooseButton(["颖谋：选择一张牌视为使用", [list, "vcard"]], true)
 					.set("ai", button => {
 						const p = _status.event.player;
-						return p.getUseValue({ name: button.link[2], isCard: true });
+						const name = button.link[2];
+						if (name === "huogong" && p.countCards("h") === 0) return -1;
+						return p.getUseValue({ name, isCard: true });
 					})
 					.forResult();
 				if (res?.bool && res.links?.length) {
@@ -3268,7 +3270,7 @@ export default {
 			result: {
 				target(player, target) {
 					const info = get.info("xu_yingmou");
-					const names = info.getUniqueNames(player).filter(name => info.canTargetUseName(target, name));
+					const names = info.getUniqueNames(player).filter(name => info.canTargetUseName(target, name) && !(name === "huogong" && target.countCards("h") === 0));
 					if (!names.length) return 0;
 					const best = Math.max(...names.map(name => target.getUseValue({ name, isCard: true })));
 					return best > 0 ? 1.5 : 0;
@@ -3343,7 +3345,9 @@ export default {
 				.set("ai", button => {
 					const p = _status.event.player;
 					const t = _status.event.targetx;
-					return get.effect(t, { name: button.link[2], isCard: true }, p, p);
+					const name = button.link[2];
+					if (name === "huogong" && p.countCards("h") === 0) return -1;
+					return get.effect(t, { name, isCard: true }, p, p);
 				})
 				.forResult();
 			if (res?.bool && res.links?.length) {

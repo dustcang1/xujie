@@ -1,7 +1,7 @@
 {
     "version":  "4.38",
     "changelogId":  "4.38-20261213",
-    "updatedAt":  "2026-12-13 19:42:18",
+    "updatedAt":  "2026-12-14 16:46:48",
     "notes":  [
                   "适配无名杀版本：1.11.6.2",
                   "新势力上线：新增独立「西晋」势力分包、势力统计与官方同款狂草冰蓝发光「西晋」势力图标及角标样式",
@@ -2267,12 +2267,12 @@
                                                 "hash":  "b257cda11985"
                                             },
                   "character/skills05.js":  {
-                                                "size":  73562,
-                                                "hash":  "9251529b6af6"
+                                                "size":  71102,
+                                                "hash":  "4e55286e3af3"
                                             },
                   "character/skills06.js":  {
-                                                "size":  165087,
-                                                "hash":  "6f251c816bf6"
+                                                "size":  165320,
+                                                "hash":  "ed20f85d5849"
                                             },
                   "character/translate.js":  {
                                                  "size":  70670,

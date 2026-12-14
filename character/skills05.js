@@ -945,314 +945,118 @@ export default {
 		audio: "ext:虚界/audio:2",
 		forced: true,
 		locked: true,
-		zhuanhuanji: function (player, skill) {
-			// 使用公共索引
-			let idx = player.storage.xu_shared_idx;
-			if (idx === undefined) idx = 0;
-			let len = player.storage[skill + "_orderList"]?.length || 4;
-			idx = (idx + 1) % len;
-			player.storage.xu_shared_idx = idx;
-			// 同步更新自身索引
-			player.storage[skill + "_orderIdx"] = idx;
-			// 同步另一个技能的索引
-			if (player.storage.xu_mingjie_orderIdx !== undefined) {
-				player.storage.xu_mingjie_orderIdx = idx;
-			}
-			player.updateMarks(skill);
-			game.broadcastAll(
-				function (p, s) {
-					p.$changeZhuanhuanji(s);
-				},
-				player,
-				skill
-			);
+		ensureGuanluState(player) {
+			if (!Array.isArray(player.storage.xu_tuiyan_orderList) || player.storage.xu_tuiyan_orderList.length !== 4) player.storage.xu_tuiyan_orderList = [1, 2, 3, 4];
+			if (!Array.isArray(player.storage.xu_tuiyan_exchangeList) || player.storage.xu_tuiyan_exchangeList.length !== 3) player.storage.xu_tuiyan_exchangeList = [2, 2, 2];
+			if (!Array.isArray(player.storage.xu_mingjie_orderList) || player.storage.xu_mingjie_orderList.length !== 4) player.storage.xu_mingjie_orderList = ["使用", "使用", "使用", "使用"];
+			if (!Array.isArray(player.storage.xu_mingjie_exchangeList) || player.storage.xu_mingjie_exchangeList.length !== 3) player.storage.xu_mingjie_exchangeList = ["重铸", "弃置", "打出"];
+			let idx = Number(player.storage.xu_guanlu_idx);
+			if (!Number.isInteger(idx) || idx < 0 || idx >= 4) idx = 0;
+			player.storage.xu_guanlu_idx = idx; player.storage.xu_tuiyan_orderIdx = idx; player.storage.xu_mingjie_orderIdx = idx;
+			return idx;
 		},
-		init: function (player, skill) {
-			if (!player.storage[skill + "_orderList"]) {
-				player.storage[skill + "_orderList"] = [1, 2, 3, 4];
-				player.storage[skill + "_orderIdx"] = 0;
-				player.storage[skill + "_exchangeList"] = [2, 2, 2];
-			}
-			// 初始化公共索引
-			if (player.storage.xu_shared_idx === undefined) {
-				player.storage.xu_shared_idx = 0;
-			}
+		syncGuanluState(player, sourceSkill = null) {
+			const helper = get.info("xu_tuiyan");
+			let idx = helper.ensureGuanluState(player);
+			if (sourceSkill) { idx = (idx + 1) % 4; player.storage.xu_guanlu_idx = idx; player.storage.xu_tuiyan_orderIdx = idx; player.storage.xu_mingjie_orderIdx = idx; }
+			for (const k of ["xu_guanlu_idx","xu_tuiyan_orderList","xu_tuiyan_orderIdx","xu_tuiyan_exchangeList","xu_mingjie_orderList","xu_mingjie_orderIdx","xu_mingjie_exchangeList"]) player.syncStorage(k);
+			for (const sk of ["xu_tuiyan", "xu_mingjie"]) { if (player.hasSkill(sk)) { player.markSkill(sk); if (typeof player.updateMarks === "function") player.updateMarks(sk); } }
+			if (sourceSkill) { const other = sourceSkill === "xu_tuiyan" ? "xu_mingjie" : "xu_tuiyan"; if (player.hasSkill(other)) game.broadcastAll((p, sk) => p.$changeZhuanhuanji(sk), player, other); }
 		},
-		mark: true,
-		marktext: "推",
+		async promptExchange(player, skill) {
+			const helper = get.info("xu_tuiyan");
+			const idx = helper.ensureGuanluState(player);
+			const orderList = player.storage[skill + "_orderList"];
+			const exchangeList = player.storage[skill + "_exchangeList"];
+			if (!Array.isArray(orderList) || !Array.isArray(exchangeList) || !exchangeList.length) return;
+			const cn = ["一", "二", "三", "四", "五"];
+			const items = exchangeList.map((val, i) => ({ text: `第${cn[i] || i + 1}项（${val}）`, value: val, index: i }));
+			const orderStr = orderList.map((v, i) => (i === idx ? `【${v}】` : v)).join(" → ");
+			const title = get.translation(skill);
+			const weight = { 重铸: 3, 打出: 2, 弃置: 1 };
+			const best = skill === "xu_tuiyan" ? items.reduce((m, c) => (Number(c.value) > Number(m.value) ? c : m), items[0]) : items.reduce((m, c) => ((weight[c.value] || 0) > (weight[m.value] || 0) ? c : m), items[0]);
+			const res = await player.chooseControl(items.map(it => it.text)).set("prompt", `${title}：当前顺序 ${orderStr}，请选择交换列表中的一项与【${orderList[idx]}】交换`).set("defaultChoice", best.text).set("ai", () => _status.event.defaultChoice).forResult();
+			const sel = items.find(it => it.text === res?.control) || best;
+			const oldO = orderList[idx], oldE = exchangeList[sel.index];
+			orderList[idx] = oldE; exchangeList[sel.index] = oldO;
+			helper.syncGuanluState(player, null);
+			game.log(player, `#g【${title}】`, `将当前项 ${oldO} 与 ${oldE} 交换（顺序：${orderList.join(" → ")}，交换池：${exchangeList.join("、")}）`);
+		},
+		resolveDiscardPosition(trigger) {
+			const parent = trigger.getParent?.();
+			if (typeof parent?.position === "string") { const c = parent.position.split("").filter(ch => ["h", "e", "j"].includes(ch)).unique().join(""); if (c) return c; }
+			if (Array.isArray(trigger.cards) && trigger.cards.length) { const zs = trigger.cards.map(c => get.position(c)).filter(z => ["h", "e", "j"].includes(z)).unique(); if (zs.length) return zs.includes("j") ? "hej" : "he"; }
+			return "he";
+		},
+		zhuanhuanji(player, skill) { get.info("xu_tuiyan").syncGuanluState(player, skill); },
+		init(player) { get.info("xu_tuiyan").syncGuanluState(player, null); },
+		onremove(player) { delete player.storage.xu_tuiyan_orderList; delete player.storage.xu_tuiyan_orderIdx; delete player.storage.xu_tuiyan_exchangeList; player.unmarkSkill("xu_tuiyan"); },
+		mark: true, marktext: "推",
 		intro: {
-			content: function (storage, player) {
-				const orderList = player.storage.xu_tuiyan_orderList;
-				const orderIdx = player.storage.xu_tuiyan_orderIdx;
-				const exchangeList = player.storage.xu_tuiyan_exchangeList;
-				if (!orderList) return "未初始化";
-				const orderStr = orderList.map((val, idx) => (idx === orderIdx ? `【${val}】` : val)).join(" → ");
-				return `当前指向：${orderList[orderIdx]}<br>顺序列表：${orderStr}<br>交换列表：${exchangeList.join("、")}`;
-			},
-			markcount: function (storage, player) {
-				const orderList = player.storage.xu_tuiyan_orderList;
-				const orderIdx = player.storage.xu_tuiyan_orderIdx;
-				return orderList ? orderList[orderIdx] : 0;
-			},
+			content(storage, player) { const idx = get.info("xu_tuiyan").ensureGuanluState(player); const ol = player.storage.xu_tuiyan_orderList, el = player.storage.xu_tuiyan_exchangeList; return `当前指向：${ol[idx]}<br>顺序列表：${ol.map((v, i) => (i === idx ? `【${v}】` : v)).join(" → ")}<br>交换列表：${el.join("、")}`; },
+			markcount(storage, player) { const idx = get.info("xu_tuiyan").ensureGuanluState(player); return player.storage.xu_tuiyan_orderList[idx]; },
 		},
-		trigger: {
-			player: ["drawBefore", "discardBefore"],
-		},
-		filter: function (event, player) {
-			if (player._xu_tuiyan_discarding) return false;
-			return true;
-		},
+		trigger: { player: ["drawBefore", "discardBefore"] },
+		filter(event) { return event.name === "draw" ? typeof event.num === "number" && event.num >= 0 : Array.isArray(event.cards); },
 		async content(event, trigger, player) {
-			const skill = "xu_tuiyan";
-			let orderList = player.storage[skill + "_orderList"];
-			let orderIdx = player.storage[skill + "_orderIdx"];
-			let exchangeList = player.storage[skill + "_exchangeList"];
-			if (!orderList) {
-				orderList = [1, 2, 3, 4];
-				orderIdx = 0;
-				exchangeList = [2, 2, 2];
-				player.storage[skill + "_orderList"] = orderList;
-				player.storage[skill + "_orderIdx"] = orderIdx;
-				player.storage[skill + "_exchangeList"] = exchangeList;
-			}
-
+			const helper = get.info("xu_tuiyan");
+			const idx = helper.ensureGuanluState(player);
+			const currentVal = player.storage.xu_tuiyan_orderList[idx];
 			const isDraw = trigger.name === "draw";
-			let originalNum;
-			if (isDraw) {
-				originalNum = trigger.num;
-			} else {
-				originalNum = trigger.cards ? trigger.cards.length : 0;
-			}
-			let currentVal = orderList[orderIdx];
-
+			const originalNum = isDraw ? trigger.num : Array.isArray(trigger.cards) ? trigger.cards.length : 0;
 			if (isDraw) {
 				trigger.num = currentVal;
-				game.log(player, "#g【推演】", `将摸牌数从 ${originalNum} 改为 ${currentVal}`);
-			} else {
+				if (originalNum !== currentVal) game.log(player, "#g【推演】", `将摸牌数从 ${originalNum} 改为 ${currentVal}`);
+			} else if (originalNum !== currentVal) {
 				game.log(player, "#g【推演】", `将弃牌数从 ${originalNum} 改为 ${currentVal}`);
-				let originalCardsInfo = "";
-				if (trigger.cards && trigger.cards.length) {
-					originalCardsInfo = `（原本需弃置：${trigger.cards.map(c => get.translation(c)).join("、")}）`;
-				}
-				const chooser = trigger.discarder || player;
-				const target = trigger.player;
-
-				const discardResult = await chooser
-					.choosePlayerCard(target, currentVal, true, "hej")
-					.set("prompt", `推演：请选择 ${get.translation(target)} 的 ${currentVal} 张牌弃置${trigger.discarder === player ? "<br>" + originalCardsInfo : ""}`)
-					.set("ai", card => get.value(card))
-					.forResult();
-				if (discardResult.bool && discardResult.cards) {
-					trigger.cards = discardResult.cards;
+				const pos = helper.resolveDiscardPosition(trigger);
+				const pickNum = Math.min(currentVal, player.countCards(pos));
+				if (pickNum <= 0) { trigger.cards = []; } else {
+					const chooser = trigger.discarder && trigger.discarder.isIn?.() ? trigger.discarder : player;
+					const origInfo = chooser === player && trigger.cards?.length ? `（原本需弃置：${trigger.cards.map(c => get.translation(c)).join("、")}）` : "";
+					const promptText = `推演：请选择 ${get.translation(player)} 的 ${pickNum} 张牌弃置${origInfo}`;
+					const res = chooser === player ? await player.chooseCard(pos, pickNum, true, promptText).set("ai", c => 10 - (get.value(c, _status.event.player) || 0)).forResult() : await chooser.choosePlayerCard(player, pickNum, true, pos).set("prompt", promptText).set("ai", b => get.value(b.link, _status.event.player) || 0).forResult();
+					if (res?.bool && Array.isArray(res.cards)) trigger.cards = res.cards;
 				}
 			}
-
-			if (originalNum !== currentVal) {
-				const choiceItems = exchangeList.map((val, i) => {
-					const chineseNum = ["一", "二", "三", "四", "五"][i];
-					return {
-						text: `第${chineseNum}项（值：${val}）`,
-						value: val,
-						index: i,
-					};
-				});
-				const ctrlRes = await player
-					.chooseControl(choiceItems.map(item => item.text))
-					.set("prompt", "推演：请选择一个交换列表的值交换")
-					.set("defaultChoice", choiceItems[0].text)
-					.set("ai", () => _status.event.defaultChoice)
-					.forResult();
-				const control = ctrlRes?.control;
-				if (control && control !== "cancel2") {
-					const selected = choiceItems.find(item => item.text === control);
-					if (selected) {
-						const targetIdx = selected.index;
-						const oldOrderVal = orderList[orderIdx];
-						const oldExchangeVal = exchangeList[targetIdx];
-						orderList[orderIdx] = oldExchangeVal;
-						exchangeList[targetIdx] = oldOrderVal;
-						player.storage[skill + "_orderList"] = orderList;
-						player.storage[skill + "_exchangeList"] = exchangeList;
-						player.syncStorage(skill + "_orderList");
-						player.syncStorage(skill + "_exchangeList");
-						game.log(player, "#g【推演】", `将当前指向值 ${oldOrderVal} 与交换池中 ${oldExchangeVal} 交换，新顺序列表：${orderList.join(" → ")}，新交换列表：${exchangeList.join("、")}`);
-					}
-				}
-			}
-
-			player.changeZhuanhuanji(skill);
+			if (originalNum === currentVal) await helper.promptExchange(player, "xu_tuiyan");
+			player.changeZhuanhuanji("xu_tuiyan");
 		},
-		ai: {
-			threathen: 1.2,
-			result: { player: 1 },
-		},
-		_priority: 0,
+		ai: { threaten: 1.3, result: { player: 1 } },
 	},
 	xu_mingjie: {
 		audio: "ext:虚界/audio:2",
 		forced: true,
 		locked: true,
-		zhuanhuanji: function (player, skill) {
-			let idx = player.storage.xu_shared_idx;
-			if (idx === undefined) idx = 0;
-			let len = player.storage[skill + "_orderList"]?.length || 4;
-			idx = (idx + 1) % len;
-			player.storage.xu_shared_idx = idx;
-			player.storage[skill + "_orderIdx"] = idx;
-			if (player.storage.xu_tuiyan_orderIdx !== undefined) {
-				player.storage.xu_tuiyan_orderIdx = idx;
-			}
-			player.updateMarks(skill);
-			game.broadcastAll(
-				function (p, s) {
-					p.$changeZhuanhuanji(s);
-				},
-				player,
-				skill
-			);
-		},
-		init: function (player, skill) {
-			if (!player.storage[skill + "_orderList"]) {
-				player.storage[skill + "_orderList"] = ["使用", "使用", "使用", "使用"];
-				player.storage[skill + "_orderIdx"] = 0;
-				player.storage[skill + "_exchangeList"] = ["重铸", "弃置", "打出"];
-			}
-			if (player.storage.xu_shared_idx === undefined) {
-				player.storage.xu_shared_idx = 0;
-			}
-		},
-		mark: true,
-		marktext: "戒",
+		zhuanhuanji(player, skill) { get.info("xu_tuiyan").syncGuanluState(player, skill); },
+		init(player) { get.info("xu_tuiyan").syncGuanluState(player, null); },
+		onremove(player) { delete player.storage.xu_mingjie_orderList; delete player.storage.xu_mingjie_orderIdx; delete player.storage.xu_mingjie_exchangeList; player.unmarkSkill("xu_mingjie"); },
+		mark: true, marktext: "戒",
 		intro: {
-			content: function (storage, player) {
-				const orderList = player.storage.xu_mingjie_orderList;
-				const orderIdx = player.storage.xu_mingjie_orderIdx;
-				const exchangeList = player.storage.xu_mingjie_exchangeList;
-				if (!orderList) return "未初始化";
-				const orderStr = orderList.map((val, idx) => (idx === orderIdx ? `【${val}】` : val)).join(" → ");
-				return `当前指向：${orderList[orderIdx]}<br>顺序列表：${orderStr}<br>交换列表：${exchangeList.join("、")}`;
-			},
-			markcount: function (storage, player) {
-				const orderList = player.storage.xu_mingjie_orderList;
-				const orderIdx = player.storage.xu_mingjie_orderIdx;
-				if (!orderList) return "?";
-				return orderList[orderIdx];
-			},
+			content(storage, player) { const idx = get.info("xu_tuiyan").ensureGuanluState(player); const ol = player.storage.xu_mingjie_orderList, el = player.storage.xu_mingjie_exchangeList; return `当前指向：${ol[idx]}<br>顺序列表：${ol.map((v, i) => (i === idx ? `【${v}】` : v)).join(" → ")}<br>交换列表：${el.join("、")}`; },
+			markcount(storage, player) { const idx = get.info("xu_tuiyan").ensureGuanluState(player); return player.storage.xu_mingjie_orderList[idx]; },
 		},
-		trigger: { player: "useCardToBefore" },
-		filter: function (event, player) {
-			return event.getParent().triggeredTargets3.length == event.targets.length;
-		},
+		trigger: { player: "useCardBefore" },
+		filter(event) { return Boolean(event.card); },
 		async content(event, trigger, player) {
-			const skill = "xu_mingjie";
-			let orderList = player.storage[skill + "_orderList"];
-			let orderIdx = player.storage[skill + "_orderIdx"];
-			let exchangeList = player.storage[skill + "_exchangeList"];
-			if (!orderList) {
-				orderList = ["使用", "使用", "使用", "使用"];
-				orderIdx = 0;
-				exchangeList = ["重铸", "弃置", "打出"];
-				player.storage[skill + "_orderList"] = orderList;
-				player.storage[skill + "_orderIdx"] = orderIdx;
-				player.storage[skill + "_exchangeList"] = exchangeList;
+			const helper = get.info("xu_tuiyan");
+			const idx = helper.ensureGuanluState(player);
+			const currentAction = player.storage.xu_mingjie_orderList[idx];
+			const usedCards = Array.isArray(trigger.cards) ? trigger.cards.slice() : [];
+			let converted = false;
+			if (currentAction !== "使用" && usedCards.length > 0) {
+				converted = true;
+				trigger.cancel();
+				if (currentAction === "重铸") { game.log(player, "#g【命戒】", "将", trigger.card, "改为重铸"); await player.recast(usedCards); }
+				else if (currentAction === "弃置") { game.log(player, "#g【命戒】", "将", trigger.card, "改为弃置"); await player.discard(usedCards); }
+				else if (currentAction === "打出") { game.log(player, "#g【命戒】", "将", trigger.card, "改为打出"); await player.respond({ cards: usedCards, card: trigger.card || get.autoViewAs(usedCards[0], void 0, false) }); }
+			} else {
+				game.log(player, "#g【命戒】", "本次牌正常使用");
 			}
-
-			const currentAction = orderList[orderIdx];
-			const usedCards = trigger.cards;
-
-			if (currentAction === "使用") {
-				game.log(player, "#g【命戒】", `本次牌正常使用（当前指向 使用）`);
-			} else if (currentAction === "重铸") {
-				trigger.cancel();
-				await player.recast(usedCards);
-				game.log(player, "#g【命戒】", `本次牌改为重铸（当前指向 重铸）`);
-			} else if (currentAction === "弃置") {
-				trigger.cancel();
-				await player.modedDiscard({ cards: usedCards });
-				game.log(player, "#g【命戒】", `本次牌改为弃置（当前指向 弃置）`);
-			} else if (currentAction === "打出") {
-				trigger.cancel();
-				await player.respond(usedCards);
-				game.log(player, "#g【命戒】", `本次牌改为打出（当前指向 打出）`);
-			}
-
-			player.changeZhuanhuanji(skill);
+			if (!converted) await helper.promptExchange(player, "xu_mingjie");
+			player.changeZhuanhuanji("xu_mingjie");
 		},
-		group: "xu_mingjie_exchange",
-		subSkill: {
-			exchange: {
-				trigger: {
-					player: ["useCardBegin", "recastBegin", "discardBegin", "respondBegin"],
-				},
-				charlotte: true,
-				forced: true,
-				filter: function (event, player) {
-					let action = "";
-					if (event.name === "useCard") action = "使用";
-					else if (event.name === "recast") action = "重铸";
-					else if (event.name === "discard") action = "弃置";
-					else if (event.name === "respond") action = "打出";
-					else return false;
-					const exchangeList = player.storage.xu_mingjie_exchangeList;
-					if (!exchangeList) return false;
-					return exchangeList.includes(action);
-				},
-				async content(event, trigger, player) {
-					const skill = "xu_mingjie";
-					let orderList = player.storage[skill + "_orderList"];
-					let orderIdx = player.storage[skill + "_orderIdx"];
-					let exchangeList = player.storage[skill + "_exchangeList"];
-					if (!orderList || !exchangeList) return;
-
-					const orderStr = orderList
-						.map((val, idx) => {
-							if (idx === orderIdx) return `【${val}】`;
-							return val;
-						})
-						.join(" → ");
-
-					const promptMsg = `###命戒###\n当前顺序列表：${orderStr}\n请选择一个交换列表的值与当前项（${orderList[orderIdx]}）交换：`;
-					const choiceItems = exchangeList.map((val, i) => {
-						const chineseNum = ["一", "二", "三", "四", "五"][i];
-						return {
-							text: `第${chineseNum}项（${val}）`,
-							value: val,
-							index: i,
-						};
-					});
-
-					const ctrlRes = await player
-						.chooseControl(choiceItems.map(item => item.text))
-						.set("prompt", promptMsg)
-						.set("defaultChoice", choiceItems[0].text)
-						.set("ai", () => _status.event.defaultChoice)
-						.forResult();
-					const control = ctrlRes?.control;
-					if (control && control !== "cancel2") {
-						const selected = choiceItems.find(item => item.text === control);
-						if (selected) {
-							const targetIdx = selected.index;
-							const oldOrderVal = orderList[orderIdx];
-							const oldExchangeVal = exchangeList[targetIdx];
-							orderList[orderIdx] = oldExchangeVal;
-							exchangeList[targetIdx] = oldOrderVal;
-							player.storage[skill + "_orderList"] = orderList;
-							player.storage[skill + "_exchangeList"] = exchangeList;
-							player.syncStorage(skill + "_orderList");
-							player.syncStorage(skill + "_exchangeList");
-							game.log(player, "#g【命戒】", `将当前指向值 ${oldOrderVal} 与交换池中 ${oldExchangeVal} 交换，新顺序列表：${orderList.join(" → ")}，新交换列表：${exchangeList.join("、")}`);
-						}
-					}
-				},
-				sub: true,
-				sourceSkill: "xu_mingjie",
-			},
-		},
-		ai: {
-			threathen: 1.2,
-			result: { player: 1 },
-		},
-		_priority: 0,
+		ai: { threaten: 1.2, result: { player: 1 } },
 	},
 
 	// 张角 - 此路不通
@@ -1655,7 +1459,7 @@ export default {
 				.set("ai", () => {
 					const p = _status.event.player;
 					if (_status.event.isLinked) {
-						return game.hasPlayer(t => get.attitude(p, t) < 0 && p.canUse({ name: "huogong", isCard: true }, t, false));
+						return p.countCards("h") > 0 && game.hasPlayer(t => get.attitude(p, t) < 0 && p.canUse({ name: "huogong", isCard: true }, t, false));
 					} else {
 						return game.hasPlayer(t => get.attitude(p, t) < 0 && t.countCards("hej") > 0);
 					}
