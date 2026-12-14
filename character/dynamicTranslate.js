@@ -447,10 +447,16 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 		return `当一名其他角色手牌变为1时，你可对其视为使用【颖谋】内的一张牌且那个牌名改为${targetWord}。若因此【颖谋】牌名全为【杀】，此技能的【杀】改为随机普通锦囊牌。`;
 	},
 	xu_cunshen(player) {
+		let realmIdx = Number(player?.storage?.xu_cunshen_realm);
+		if (!Number.isInteger(realmIdx) || realmIdx < 0 || realmIdx > 2) realmIdx = 0;
+		const fmt = (active, text) => (active ? `<span class="bluetext">${text}</span>` : `<span style="opacity:0.65;">${text}</span>`);
+		const tianText = fmt(realmIdx === 0, "天：判定区");
+		const diText = fmt(realmIdx === 1, "地：手牌区");
+		const renText = fmt(realmIdx === 2, "人：装备区");
 		const isYin = !!player?.storage?.xu_cunshen;
-		const yinText = isYin ? '<span class="bluetext">阴：【登斋】</span>' : '<span style="opacity:0.65;">阴：【登斋】</span>';
-		const yangText = !isYin ? '<span class="bluetext">阳：【入靖】</span>' : '<span style="opacity:0.65;">阳：【入靖】</span>';
-		return `转换技、锁定技。当你在天：判定区、地：手牌区、人：装备区，区域内牌的花色相同时，令一名其他角色获得：${yinText}；${yangText}，直至其下回合结束。`;
+		const yinText = fmt(isYin, "阴：【登斋】");
+		const yangText = fmt(!isYin, "阳：【入靖】");
+		return `转换技、锁定技。当你在${tianText}、${diText}、${renText}，区域内牌的花色相同时，令一名其他角色获得：${yinText}；${yangText}，直至其下回合结束。`;
 	},
 };
 export const dynamicTranslate = block;

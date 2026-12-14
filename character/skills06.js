@@ -4560,112 +4560,44 @@ export default {
 		forced: true,
 		zhuanhuanji: true,
 		mark: true,
-		marktext: "☯",
+		marktext: "存",
+		realms: [{ idx: 0, key: "j", name: "天", zoneName: "判定区" }, { idx: 1, key: "h", name: "地", zoneName: "手牌区" }, { idx: 2, key: "e", name: "人", zoneName: "装备区" }],
+		getCurrentRealm(player) { const info = get.info("xu_cunshen"); let idx = Number(player?.storage?.xu_cunshen_realm); if (!Number.isInteger(idx) || idx < 0 || idx > 2) idx = 0; return info.realms[idx]; },
+		init(player) { if (!Number.isInteger(player.storage.xu_cunshen_realm) || player.storage.xu_cunshen_realm < 0 || player.storage.xu_cunshen_realm > 2) { player.storage.xu_cunshen_realm = 0; player.syncStorage("xu_cunshen_realm"); } player.markSkill("xu_cunshen"); },
+		onremove(player) { delete player.storage.xu_cunshen_realm; player.syncStorage("xu_cunshen_realm"); player.unmarkSkill("xu_cunshen"); },
 		intro: {
-			content(storage, player) {
-				return player.storage.xu_cunshen
-					? "当前为阴态：令一名其他角色获得【登斋】直至其下回合结束"
-					: "当前为阳态：令一名其他角色获得【入靖】直至其下回合结束";
-			},
+			name: "存神",
+			markcount(storage, player) { const realm = get.info("xu_cunshen").getCurrentRealm(player); return realm.name + (player.storage.xu_cunshen ? "阴" : "阳"); },
+			content(storage, player) { const realm = get.info("xu_cunshen").getCurrentRealm(player); const isYin = !!player.storage.xu_cunshen; return `当前条件：${realm.name}（${realm.zoneName}牌花色相同）<br>当前效果：${isYin ? "阴态 — 令一名其他角色获得【登斋】直至其下回合结束" : "阳态 — 令一名其他角色获得【入靖】直至其下回合结束"}`; },
 		},
-		isSameSuitZone(player, zone) {
-			const cards = player.getCards(zone);
-			if (!cards.length) return false;
-			const suits = cards.map(c => get.suit(c, player)).filter(s => s && s !== "none");
-			if (suits.length !== cards.length) return false;
-			return suits.unique().length === 1;
-		},
+		isSameSuitZone(player, zone) { const cards = player.getCards(zone); if (!cards.length) return false; const suits = cards.map(c => get.suit(c, player)).filter(x => x && x !== "none"); if (suits.length !== cards.length) return false; return suits.unique().length === 1; },
 		getTriggeredZones(event, player, triggername) {
-			const zones = [];
-			if (!event || !player) return zones;
-			if (triggername === "gainAfter") {
-				if (event.player === player && Array.isArray(event.cards) && event.cards.length) zones.add("h");
-			} else if (triggername === "equipAfter") {
-				if (event.player === player) zones.add("e");
-			} else if (triggername === "addJudgeAfter") {
-				if (event.player === player) zones.add("j");
-			} else if (triggername === "xuVirtualZoneEnter") {
-				if (event.player === player && ["j", "h", "e"].includes(event.zone)) zones.add(event.zone);
-			} else if (triggername === "loseAfter" || triggername === "loseAsyncAfter") {
-				if (triggername === "loseAfter" && event.getParent("loseAsync", true)) return zones;
-				const l = event.getl?.(player);
-				if (l?.js?.length) zones.add("j");
-				if (l?.hs?.length) zones.add("h");
-				if (l?.es?.length) zones.add("e");
-			}
-			const order = ["j", "h", "e"];
-			return order.filter(z => zones.includes(z) && get.info("xu_cunshen").isSameSuitZone(player, z));
+			const zones = []; if (!event || !player) return zones;
+			if (triggername === "gainAfter") { if (event.player === player && Array.isArray(event.cards) && event.cards.length) zones.add("h"); }
+			else if (triggername === "equipAfter") { if (event.player === player) zones.add("e"); }
+			else if (triggername === "addJudgeAfter") { if (event.player === player) zones.add("j"); }
+			else if (triggername === "xuVirtualZoneEnter") { if (event.player === player && ["j", "h", "e"].includes(event.zone)) zones.add(event.zone); }
+			else if (triggername === "loseAfter" || triggername === "loseAsyncAfter") { if (triggername === "loseAfter" && event.getParent("loseAsync", true)) return zones; const l = event.getl?.(player); if (l?.js?.length) zones.add("j"); if (l?.hs?.length) zones.add("h"); if (l?.es?.length) zones.add("e"); }
+			const info = get.info("xu_cunshen"); const realm = info.getCurrentRealm(player);
+			return zones.includes(realm.key) && info.isSameSuitZone(player, realm.key) ? [realm.key] : [];
 		},
-		grantUntilNextTurnEnd(target, skill) {
-			if (!target || !target.isIn()) return;
-			const hadNative = target.hasSkill(skill, null, false, false) && !target.storage?.xu_cunshen_temp?.[skill];
-			if (!hadNative) {
-				target.addSkill(skill);
-			}
-			if (!target.storage.xu_cunshen_temp) {
-				target.storage.xu_cunshen_temp = {};
-			}
-			target.storage.xu_cunshen_temp[skill] = {
-				skipCurrentTurn: _status.currentPhase === target,
-				hadNative,
-			};
-			if (!target.hasSkill("xu_cunshen_cleanup")) {
-				target.addSkill("xu_cunshen_cleanup");
-			}
-		},
-		trigger: {
-			global: ["gainAfter", "loseAfter", "loseAsyncAfter", "equipAfter", "addJudgeAfter", "xuVirtualZoneEnter"],
-		},
-		filter(event, player, triggername) {
-			if (!game.hasPlayer(t => t !== player && t.isIn())) return false;
-			return get.info("xu_cunshen").getTriggeredZones(event, player, triggername).length > 0;
-		},
+		grantUntilNextTurnEnd(target, skill) { if (!target || !target.isIn()) return; const hadNative = target.hasSkill(skill, null, false, false) && !target.storage?.xu_cunshen_temp?.[skill]; if (!hadNative) target.addSkill(skill); if (!target.storage.xu_cunshen_temp) target.storage.xu_cunshen_temp = {}; target.storage.xu_cunshen_temp[skill] = { skipCurrentTurn: _status.currentPhase === target, hadNative }; if (!target.hasSkill("xu_cunshen_cleanup")) target.addSkill("xu_cunshen_cleanup"); },
+		trigger: { global: ["gainAfter", "loseAfter", "loseAsyncAfter", "equipAfter", "addJudgeAfter", "xuVirtualZoneEnter"] },
+		filter(event, player, triggername) { if (!game.hasPlayer(t => t !== player && t.isIn())) return false; return get.info("xu_cunshen").getTriggeredZones(event, player, triggername).length > 0; },
 		async content(event, trigger, player) {
-			const info = get.info("xu_cunshen");
-			const zones = info.getTriggeredZones(trigger, player, event.triggername);
-			const zoneLabels = { j: "天（判定区）", h: "地（手牌区）", e: "人（装备区）" };
-
-			// 每次触发只判定一个区域，避免同一时机连续转换/连续指定目标
-			const zone = zones[0];
-			if (!zone) return;
-			if (!player.isIn()) return;
-			if (!info.isSameSuitZone(player, zone)) return;
-			if (!game.hasPlayer(t => t !== player && t.isIn())) return;
-
-			const isYin = !!player.storage.xu_cunshen;
-			const skillToGrant = isYin ? "xu_dengzhai" : "xu_rujing";
-			const res = await player
-				.chooseTarget(
-					`存神（${zoneLabels[zone]}花色相同）：令一名其他角色获得【${get.translation(skillToGrant)}】直至其下回合结束`,
-					true,
-					(card, player, target) => target !== player && target.isIn()
-				)
-				.set("grantSkill", skillToGrant)
-				.set("ai", target => {
-					const evt = _status.event;
-					const p = evt.player;
-					const sk = evt.grantSkill;
-					const att = get.attitude(p, target);
-					if (sk === "xu_rujing") return att > 0 ? att + 2 : -1;
-					return att < 0 ? 2 - att : 0.5;
-				})
-				.forResult();
-
-			if (!res?.bool || !res.targets?.length) return;
-			const target = res.targets[0];
-			if (!target || !target.isIn()) return;
-
-			info.grantUntilNextTurnEnd(target, skillToGrant);
-			player.line(target, "green");
+			const info = get.info("xu_cunshen"); const realm = info.getCurrentRealm(player);
+			if (!info.getTriggeredZones(trigger, player, event.triggername).includes(realm.key)) return;
+			if (!player.isIn() || !info.isSameSuitZone(player, realm.key) || !game.hasPlayer(t => t !== player && t.isIn())) return;
+			const isYin = !!player.storage.xu_cunshen; const skillToGrant = isYin ? "xu_dengzhai" : "xu_rujing";
+			const res = await player.chooseTarget(`存神（${realm.name}·${realm.zoneName}花色相同）：令一名其他角色获得【${get.translation(skillToGrant)}】直至其下回合结束`, true, (card, player, target) => target !== player && target.isIn()).set("grantSkill", skillToGrant).set("ai", target => { const evt = _status.event; const att = get.attitude(evt.player, target); return evt.grantSkill === "xu_rujing" ? (att > 0 ? att + 2 : -1) : (att < 0 ? 2 - att : 0.5); }).forResult();
+			if (!res?.bool || !res.targets?.length) return; const target = res.targets[0]; if (!target || !target.isIn()) return;
+			info.grantUntilNextTurnEnd(target, skillToGrant); player.line(target, "green");
 			game.log(player, "令", target, "获得了", `#g【${get.translation(skillToGrant)}】`, "直至其下回合结束");
-
-			player.changeZhuanhuanji("xu_cunshen");
-			player.syncStorage("xu_cunshen");
-			player.markSkill("xu_cunshen");
+			player.storage.xu_cunshen_realm = (realm.idx + 1) % 3; player.syncStorage("xu_cunshen_realm");
+			player.changeZhuanhuanji("xu_cunshen"); player.syncStorage("xu_cunshen");
+			player.markSkill("xu_cunshen"); if (typeof player.updateMarks === "function") player.updateMarks("xu_cunshen");
 		},
-		ai: {
-			threaten: 1.5,
-		},
+		ai: { threaten: 1.5 },
 	},
 	xu_cunshen_cleanup: {
 		charlotte: true,
