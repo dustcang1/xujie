@@ -278,8 +278,8 @@ const character = {
 	xu_han_zhangrang: {
 		sex: "male",
 		group: "xu_han",
-		hp: 4,
-		maxHp: 4,
+		hp: 3,
+		maxHp: 3,
 		hujia: 0,
 		skills: ["xu_juhuan", "xu_zongji"],
 		names: "张|让",
@@ -298,7 +298,7 @@ const characterTitle = {
 	xu_han_caocao: "英龙纩天",
 	xu_han_liubei: "枭雄所志",
 	xu_han_zhangjiao: "予国为烬",
-	xu_han_zhangrang: "阿父",
+	xu_han_zhangrang: "阿天父",
 };
 
 const characterIntro = {
