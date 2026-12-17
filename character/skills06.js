@@ -259,7 +259,7 @@ export default {
 							await owner.lose(card, ui.ordering);
 						}
 						await game.cardsGotoPile([card], () => ui.cardPile.childNodes[get.rand(0, ui.cardPile.childNodes.length)] || null);
-						game.log(card, "因", "#g【天命】", "洗入了牌堆");
+						game.log(card, "因", "#g〖天命〗", "洗入了牌堆");
 					}
 				},
 				sub: true,
@@ -285,7 +285,7 @@ export default {
 					const card = info.findTianmingCard(player);
 					if (!card || get.position(card, true) !== "d") return;
 					await game.cardsGotoSpecial([card]);
-					game.log(card, "因", "#g【天命】", "被移出游戏");
+					game.log(card, "因", "#g〖天命〗", "被移出游戏");
 				},
 				sub: true,
 				sourceSkill: "xu_tianming",
@@ -308,7 +308,7 @@ export default {
 						await player.gain(card, "gain2");
 					}
 					info.markTianmingCard(player, card);
-					game.log(player, "因", "#g【天命】", "将", card, "置入手牌区");
+					game.log(player, "因", "#g〖天命〗", "将", card, "置入手牌区");
 				},
 				sub: true,
 				sourceSkill: "xu_tianming",
@@ -470,7 +470,7 @@ export default {
 			if (!trigger.player?.isIn() || !target?.isIn() || !target.countCards("h")) return;
 			const result = await trigger.player.gainPlayerCard(target, "h", true).forResult();
 			if (result?.bool) {
-				game.log(trigger.player, "因", "#g【受制】", "获得了", target, "的一张手牌");
+				game.log(trigger.player, "因", "#g〖受制〗", "获得了", target, "的一张手牌");
 			}
 		},
 		subSkill: {
@@ -490,7 +490,7 @@ export default {
 					if (dup > 0) {
 						const addNum = dup * 2;
 						trigger.num += addNum;
-						game.log(trigger.player, "因", "#g【受制】", "额外摸", get.cnNumber(addNum), "张牌");
+						game.log(trigger.player, "因", "#g〖受制〗", "额外摸", get.cnNumber(addNum), "张牌");
 					}
 				},
 				sub: true,
@@ -605,7 +605,7 @@ export default {
 			const cards = get.cards(3);
 			if (!cards.length) return;
 			await game.cardsGotoOrdering(cards);
-			await player.showCards(cards, `${get.translation(player)}发动了【真龙】`);
+			await player.showCards(cards, `${get.translation(player)}发动了〖真龙〗`);
 			const tmInfo = get.info("xu_tianming");
 			const tmCards = cards.filter(c => tmInfo.isTianmingCard(c));
 			const otherCards = cards.filter(c => !tmInfo.isTianmingCard(c));
@@ -775,7 +775,7 @@ export default {
 			},
 			content(storage, player) {
 				const x = player.storage.xu_mfuhan_count || 0;
-				return `上次洗牌后已发动【覆汉】${x}次<br>下次发动亮出至少${x + 1}张【杀】时终止`;
+				return `上次洗牌后已发动〖覆汉〗${x}次<br>下次发动亮出至少${x + 1}张【杀】时终止`;
 			},
 		},
 		init(player) {
@@ -831,7 +831,7 @@ export default {
 				const cards = get.cards(3);
 				if (!cards.length) break;
 				await game.cardsGotoOrdering(cards);
-				await player.showCards(cards, `${get.translation(player)}发动了【覆汉】`);
+				await player.showCards(cards, `${get.translation(player)}发动了〖覆汉〗`);
 				shaCount += cards.filter(c => c.name === "sha").length;
 				for (const c of cards) {
 					const usable =
@@ -1172,7 +1172,7 @@ export default {
 			const newCard = newCards[0];
 			if (newCard && get.type(newCard, "trick") === oldType) {
 				if (player.getCards("h").includes(newCard)) {
-					await player.showCards(newCard, `${get.translation(player)}发动了【转挟】`);
+					await player.showCards(newCard, `${get.translation(player)}发动了〖转挟〗`);
 				}
 				await player.draw();
 			} else if (get.position(oldCard, true) === "d") {
@@ -1209,11 +1209,11 @@ export default {
 			if (!cards.length) return;
 			const card = cards[0];
 			await game.cardsGotoOrdering(cards);
-			await player.showCards(cards, `${get.translation(player)}发动了【狎谏】`);
+			await player.showCards(cards, `${get.translation(player)}发动了〖狎谏〗`);
 			if (get.type(card) === "delay") {
 				const res = await player
 					.chooseTarget(
-						"狎谏：选择一名其他角色，与其各摸一张牌，然后手牌较多方发动一次【转挟】",
+						"狎谏：选择一名其他角色，与其各摸一张牌，然后手牌较多方发动一次〖转挟〗",
 						true,
 						(c, p, target) => target !== p
 					)
@@ -1431,7 +1431,7 @@ export default {
 			content(storage, player) {
 				const rec = player.storage.xu_fuxi_used;
 				const used = rec && rec.round === game.roundNumber && Array.isArray(rec.used) ? rec.used : [];
-				if (!used.length) return "本轮尚未使用过【伏袭】牌";
+				if (!used.length) return "本轮尚未使用过〖伏袭〗牌";
 				return `本轮已使用：${used.map(n => `【${get.translation(n)}】`).join("、")}`;
 			},
 		},
@@ -1456,7 +1456,7 @@ export default {
 			const items = get.info("xu_hengcha").getItems(player);
 			const list = items.map(name => [get.type(name), "", name]);
 			const result = await player
-				.chooseButton(["伏袭：是否将【衡察】的一项移入【伏袭】末尾？", [list, "vcard"]])
+				.chooseButton(["伏袭：是否将〖衡察〗的一项移入〖伏袭〗末尾？", [list, "vcard"]])
 				.set("ai", button => {
 					const name = button.link[2];
 					if (name === "guohe") return 3;
@@ -1483,7 +1483,7 @@ export default {
 			player.storage.xu_fuxi.push(name);
 			player.syncStorage("xu_hengcha");
 			player.syncStorage("xu_fuxi");
-			game.log(player, "将【衡察】中的", `#y【${get.translation(name)}】`, "移入了【伏袭】末尾");
+			game.log(player, "将〖衡察〗中的", `#y【${get.translation(name)}】`, "移入了〖伏袭〗末尾");
 		},
 		group: ["xu_fuxi_use", "xu_fuxi_clear"],
 		subSkill: {
@@ -1703,7 +1703,7 @@ export default {
 			if (!target) return;
 			// 原延时牌不再结算
 			trigger.cancel();
-			game.log(player, "发动【不剑】，令", target, "视为对其使用【决斗】");
+			game.log(player, "发动〖不剑〗，令", target, "视为对其使用【决斗】");
 			await get.info("xu_bujian").duel(player, target);
 		},
 		// 决斗的内容事件
@@ -1786,7 +1786,7 @@ export default {
 									.forResult();
 								if (choice?.bool) {
 									await player.draw(1);
-									game.log(player, "发动【不剑】，双方响应牌颜色相同，摸一张牌");
+									game.log(player, "发动〖不剑〗，双方响应牌颜色相同，摸一张牌");
 								} else {
 									player.storage.xu_bujian_stop = true;
 									await get.info("xu_bujian").regain(player);
@@ -1831,10 +1831,11 @@ export default {
 	xu_guiyi: {
 		audio: "ext:虚界/audio:2",
 		group: ["xu_guiyi_use", "xu_guiyi_reset"],
-		trigger: { player: ["loseAfter", "loseAsyncAfter"] },
+		trigger: { player: "loseAfter", global: "loseAsyncAfter" },
 		forced: true,
 		locked: false,
-		filter(event, player) {
+		filter(event, player, triggername) {
+			if (triggername === "loseAfter" && event.getParent("loseAsync", true)) return false;
 			if (player.storage.xu_guiyi_charge) return false;
 			return get.info("xu_guiyi").newNames(event, player).length > 0;
 		},
@@ -1845,7 +1846,7 @@ export default {
 			player.storage.xu_guiyi_charge = 1;
 			player.syncStorage("xu_guiyi_charge");
 			player.addTip("xu_guiyi", "鬼艺 可发动");
-			game.log(player, "发动【鬼艺】，本回合可将一张牌当任意基本牌使用或打出");
+			game.log(player, "发动〖鬼艺〗，本回合可将一张牌当任意基本牌使用或打出");
 		},
 		// 本次失去的牌中：即时牌、且本回合尚未触发过的牌名
 		newNames(event, player) {
@@ -2276,9 +2277,9 @@ export default {
 					3: "3.不可受到伤害",
 					4: "4.不可使用手牌",
 				};
-				if (player.group !== "shen") return "当前势力不再为神，【邀离】未生效";
+				if (player.group !== "shen") return "当前势力不再为神，〖邀离〗未生效";
 				const items = get.info("xu_yaoli").getItems(player);
-				if (!items.length) return "【邀离】所有项均已删去";
+				if (!items.length) return "〖邀离〗所有项均已删去";
 				return "当前生效项：<br>" + items.map(id => texts[id]).join("<br>");
 			},
 		},
@@ -2406,7 +2407,7 @@ export default {
 				.chooseControl(...groups, "cancel2")
 				.set(
 					"prompt",
-					`点施：是否将势力由神改为其他势力，对${get.translation(target)}发动【点施】（将其${isYin ? "体力" : "手牌"}调整至上限）？`
+					`点施：是否将势力由神改为其他势力，对${get.translation(target)}发动〖点施〗（将其${isYin ? "体力" : "手牌"}调整至上限）？`
 				)
 				.set("targetx", target)
 				.set("ai", () => {
@@ -2439,7 +2440,7 @@ export default {
 				player.syncStorage("xu_yaoli");
 				player.markSkill("xu_yaoli");
 				if (removed) {
-					game.log(player, "删去了【邀离】第", get.cnNumber(removed), "项");
+					game.log(player, "删去了〖邀离〗第", get.cnNumber(removed), "项");
 				}
 			} else if (data.mode === "group" && data.group) {
 				await player.changeGroup(data.group);
@@ -2702,7 +2703,7 @@ export default {
 					}
 				}
 			} else {
-				// 没赢：原伤害牌也计入因【斩竿】而失去的伤害牌（结算进弃牌堆后可由【拾旗】回收）
+				// 没赢：原伤害牌也计入因〖斩竿〗而失去的伤害牌（结算进弃牌堆后可由〖拾旗〗回收）
 				if (Array.isArray(trigger.cards) && trigger.cards.length) {
 					for (const c of trigger.cards) {
 						if (c && get.tag(c, "damage")) {
@@ -2958,7 +2959,7 @@ export default {
 				const gainedEquip = newGains.some(evt => (evt.cards || evt.cards2 || []).some(c => get.type(c) == "equip"));
 				const lostEquip = newLoses.some(evt => (evt.cards2 || evt.cards || []).some(c => get.type(c) == "equip"));
 				if (hadEquipInput || gainedEquip || lostEquip) {
-					game.log(player, "于", "#g【凿险】", "期间获得或失去了装备牌，流程终止");
+					game.log(player, "于", "#g〖凿险〗", "期间获得或失去了装备牌，流程终止");
 					break;
 				}
 				if (player.countCards("he", card => player.canRecast(card)) < 3) break;
@@ -3018,7 +3019,7 @@ export default {
 			},
 			content(storage, player) {
 				const lastSeat = player.storage.xu_jixi_seat;
-				if (typeof lastSeat !== "number") return "尚未执行过自己的回合，暂不可发动【急袭】";
+				if (typeof lastSeat !== "number") return "尚未执行过自己的回合，暂不可发动〖急袭〗";
 				const curSeat = player.getSeatNum();
 				const targets = get.info("xu_jixi").getJixiTargets(player);
 				const names = targets.length ? targets.map(t => get.translation(t)).join("、") : "无";
@@ -3383,7 +3384,7 @@ export default {
 					await player.useCard(vcard, target, false);
 				}
 			}
-			// 结算后将【颖谋】对应槽位永久改为【杀】（完全体全为【杀】后改为随机普通锦囊牌）
+			// 结算后将〖颖谋〗对应槽位永久改为【杀】（完全体全为【杀】后改为随机普通锦囊牌）
 			if (player.hasSkill("xu_yingmou")) {
 				const slots = get.info("xu_yingmou").getSlots(player);
 				const idx = typeof chosen.index === "number" && slots[chosen.index] === chosen.name ? chosen.index : slots.indexOf(chosen.name);
@@ -3404,11 +3405,11 @@ export default {
 					slots[idx] = newName;
 					player.syncStorage("xu_yingmou");
 					player.markSkill("xu_yingmou");
-					game.log(player, "将【颖谋】中的", `#y【${get.translation(oldName)}】`, "改为了", `#y【${get.translation(newName)}】`);
+					game.log(player, "将〖颖谋〗中的", `#y【${get.translation(oldName)}】`, "改为了", `#y【${get.translation(newName)}】`);
 					if (isFull && !player.storage.xu_xunji_trick && slots.every(n => n === "sha")) {
 						player.storage.xu_xunji_trick = true;
 						player.syncStorage("xu_xunji_trick");
-						game.log(player, "的", "#g【寻机】", "中的【杀】改为了", "#y随机普通锦囊牌");
+						game.log(player, "的", "#g〖寻机〗", "中的【杀】改为了", "#y随机普通锦囊牌");
 					}
 				}
 			}
@@ -3795,8 +3796,8 @@ export default {
 					allWon = false;
 					break;
 				}
-				const pCard = pCards[Math.floor(get.event().getRand() * pCards.length)];
-				const tCard = tCards[Math.floor(get.event().getRand() * tCards.length)];
+				const pCard = pCards[Math.floor(get.event().getRand(`xu_lunxiong_p_${compareCount}`) * pCards.length)];
+				const tCard = tCards[Math.floor(get.event().getRand(`xu_lunxiong_t_${compareCount}`) * tCards.length)];
 				const res = await player
 					.chooseToCompare(currentTarget)
 					.set("fixedResult", {
@@ -4196,7 +4197,7 @@ export default {
 						game.log(c, "被销毁了");
 					}
 				}
-				game.log(player, "通过", "#g【登斋】", "销毁了", info.zoneNames[zone] || zone, "内所有", `#y${get.translation(chosenSuit)}`, "牌");
+				game.log(player, "通过", "#g〖登斋〗", "销毁了", info.zoneNames[zone] || zone, "内所有", `#y${get.translation(chosenSuit)}`, "牌");
 			}
 		},
 		ai: {
@@ -4491,7 +4492,7 @@ export default {
 					player: "phaseJudge",
 				},
 				filter(event, player) {
-					// 仅处理由【入靖】放入判定区、且不是延时锦囊的牌
+					// 仅处理由〖入靖〗放入判定区、且不是延时锦囊的牌
 					const card = event.card;
 					if (!card || !card._xu_rujing_judge) return false;
 					return get.type(card) !== "delay";
@@ -4568,7 +4569,7 @@ export default {
 		intro: {
 			name: "存神",
 			markcount(storage, player) { const realm = get.info("xu_cunshen").getCurrentRealm(player); return realm.name + (player.storage.xu_cunshen ? "阴" : "阳"); },
-			content(storage, player) { const realm = get.info("xu_cunshen").getCurrentRealm(player); const isYin = !!player.storage.xu_cunshen; return `当前条件：${realm.name}（${realm.zoneName}牌花色相同）<br>当前效果：${isYin ? "阴态 — 令一名其他角色获得【登斋】直至其下回合结束" : "阳态 — 令一名其他角色获得【入靖】直至其下回合结束"}`; },
+			content(storage, player) { const realm = get.info("xu_cunshen").getCurrentRealm(player); const isYin = !!player.storage.xu_cunshen; return `当前条件：${realm.name}（${realm.zoneName}牌花色相同）<br>当前效果：${isYin ? "阴态 — 令一名其他角色获得〖登斋〗直至其下回合结束" : "阳态 — 令一名其他角色获得〖入靖〗直至其下回合结束"}`; },
 		},
 		isSameSuitZone(player, zone) { const cards = player.getCards(zone); if (!cards.length) return false; const suits = cards.map(c => get.suit(c, player)).filter(x => x && x !== "none"); if (suits.length !== cards.length) return false; return suits.unique().length === 1; },
 		getTriggeredZones(event, player, triggername) {
@@ -4669,7 +4670,7 @@ export default {
 			}
 			// 走标准牌堆流程（默认追加至牌堆底），兼容无 ui.cardPile 的情况
 			await game.cardsGotoPile(generated);
-			game.log(player, "发动了", "#g【传清】", "，在牌堆底生成了", get.cnNumber(generated.length), "张随机牌");
+			game.log(player, "发动了", "#g〖传清〗", "，在牌堆底生成了", get.cnNumber(generated.length), "张随机牌");
 		},
 		ai: {
 			threaten: 1.2,

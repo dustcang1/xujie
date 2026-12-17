@@ -3,6 +3,7 @@ import { update } from "../update.js";
 import { pathUtils } from "./func/path.js";
 import { phaseControl } from "./func/phaseControl.js";
 import { autoCheckXuHotUpdate } from "./updater.js";
+import { registerSihaiguobianPack } from "../sihaiguobian/index.js";
 
 export async function precontent(config, pack) {
 	lib.init.css(lib.assetURL + "extension/虚界", "extension");
@@ -215,6 +216,7 @@ export async function precontent(config, pack) {
 		["虚", "宴"],
 		["虚", "疑"],
 		["虚", "威"],
+		["虚", "汉"],
 	];
 	for (const parts of comboPrefixes) {
 		lib.namePrefix.set(parts.join(""), {
@@ -233,6 +235,11 @@ export async function precontent(config, pack) {
 		color: [135, 215, 255, 1],
 		image: "ext:虚界/image/card/group_xu_xijin.png",
 	});
+	game.addGroup("xu_han", "汉", {
+		color: [230, 169, 69, 1],
+		image: "ext:虚界/image/card/group_xu_han.png",
+	});
+	registerSihaiguobianPack();
 	lib.init.css(lib.assetURL + "extension/虚界", "extension");
 	lib.poptip.add({
 		id: "rule_xu_heshi",

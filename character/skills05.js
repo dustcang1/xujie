@@ -32,9 +32,9 @@ export default {
 			content: function (storage) {
 				const next = storage.next;
 				let text = "";
-				if (next === 0) text = "树上开花";
-				else if (next === 1) text = "无中生有";
-				else text = "瞒天过海";
+				if (next === 0) text = "【树上开花】";
+				else if (next === 1) text = "【无中生有】";
+				else text = "【瞒天过海】";
 				let str = `下次转化：${text}<br>已删除分支数：${storage.deletedCount || 0}`;
 				if (storage.extraUsable) str += `<br>额外可用次数：+${storage.extraUsable}`;
 				if (storage.branches && storage.branches.length === 0) str += "<br>技能已失效";
@@ -176,11 +176,11 @@ export default {
 							storage.deletedCount++;
 							await player.draw(storage.deletedCount);
 							storage.extraUsable += 2;
-							game.log(player, `#g【注本】`, `未使用获得的牌，删除了分支${currentBranch === 0 ? "【树上开花】" : currentBranch === 1 ? "【无中生有】" : "【瞒天过海】"}，摸${storage.deletedCount}张牌，本回合额外可用次数+2`);
+							game.log(player, `#g〖注本〗`, `未使用获得的牌，删除了分支${currentBranch === 0 ? "【树上开花】" : currentBranch === 1 ? "【无中生有】" : "【瞒天过海】"}，摸${storage.deletedCount}张牌，本回合额外可用次数+2`);
 						}
 
 						if (storage.branches.length === 0) {
-							game.log(player, "#g【注本】", `所有分支已删除，技能失效`);
+							game.log(player, "#g〖注本〗", `所有分支已删除，技能失效`);
 						}
 					}
 
@@ -213,7 +213,7 @@ export default {
 						storage.deletedCount = 0;
 						storage.extraUsable = 0;
 						storage.recordedCards = [];
-						game.log(player, "#g【注本】", `回合结束，已重置所有分支`);
+						game.log(player, "#g〖注本〗", `回合结束，已重置所有分支`);
 						game.broadcastAll(
 							function (player2, storage2) {
 								player2.storage.xu_zhuben = storage2;
@@ -328,7 +328,7 @@ export default {
 					}
 				}
 			}
-			game.log(player, "选择了", "#g【志鳞】", "的", selected === "option1" ? "选项一" : "选项二");
+			game.log(player, "选择了", "#g〖志鳞〗", "的", selected === "option1" ? "选项一" : "选项二");
 		},
 		group: "xu_zhilin_end",
 		subSkill: {
@@ -546,7 +546,7 @@ export default {
 				},
 				async cost(event, trigger, player) {
 					const result = await player
-						.chooseToDiscard("he", `${get.translation(trigger.player)}对你使用了伤害牌，是否弃置一张非装备牌对其发动【探虎】？`)
+						.chooseToDiscard("he", `${get.translation(trigger.player)}对你使用了伤害牌，是否弃置一张非装备牌对其发动〖探虎〗？`)
 						.set("filterCard", card => get.type(card) !== "equip")
 						.set("ai", card => 4.5 - get.value(card))
 						.forResult();
@@ -674,7 +674,7 @@ export default {
 			// 展示所有选中的牌
 			const roleNames = sortedRoles.map(r => get.translation(r)).join("、");
 			const cardsOnly = allSelected.map(item => item.card);
-			await player.showCards(cardsOnly, `${get.translation(player)}对${roleNames}发动了【帷玺】`);
+			await player.showCards(cardsOnly, `${get.translation(player)}对${roleNames}发动了〖帷玺〗`);
 
 			// 按所有者分组，同时用于日志和后续弃牌
 			const groups = new Map(); // owner -> cards[]
@@ -795,7 +795,7 @@ export default {
 			if (allWin) {
 				const others = game.players.filter(p => p !== player);
 				if (!player.canMoveCard(null, null, others, [player])) {
-					game.log(player, "发动", "#g【纱玉】", "：无可移动的牌");
+					game.log(player, "发动", "#g〖纱玉〗", "：无可移动的牌");
 					return;
 				}
 				await player
@@ -808,7 +808,7 @@ export default {
 					.forResult();
 			} else {
 				await player.loseMaxHp(1);
-				game.log(player, "发动", "#g【纱玉】", "：拼点失败，失去一点体力上限");
+				game.log(player, "发动", "#g〖纱玉〗", "：拼点失败，失去一点体力上限");
 			}
 		},
 		ai: {
@@ -863,7 +863,7 @@ export default {
 				async content(event, trigger, player) {
 					trigger.cancel();
 					await player.loseHp();
-					game.log(player, "发动", "#g【汉楚】", "：将失去体力上限改为失去一点体力");
+					game.log(player, "发动", "#g〖汉楚〗", "：将失去体力上限改为失去一点体力");
 				},
 				sub: true,
 				sourceSkill: "xu_hanchu",
@@ -908,7 +908,7 @@ export default {
 							if (limitResult.bool && limitResult.links && limitResult.links.length) {
 								const newLimit = parseInt(limitResult.links[0]);
 								storage.handLimit = newLimit;
-								game.log(player, "发动", "#g【汉楚】", "：将手牌上限调整为", newLimit);
+								game.log(player, "发动", "#g〖汉楚〗", "：将手牌上限调整为", newLimit);
 							}
 						}
 						player.syncStorage("xu_hanchu");
@@ -926,7 +926,7 @@ export default {
 					const storage = player.storage.xu_hanchu;
 					// 受到伤害后，将手牌上限调整为当前体力值
 					storage.handLimit = player.hp;
-					game.log(player, "发动", "#g【汉楚】", "：手牌上限调整为", "#b", player.hp);
+					game.log(player, "发动", "#g〖汉楚〗", "：手牌上限调整为", "#b", player.hp);
 					player.updateMarks("xu_hanchu");
 				},
 				sub: true,
@@ -1006,9 +1006,9 @@ export default {
 			const originalNum = isDraw ? trigger.num : Array.isArray(trigger.cards) ? trigger.cards.length : 0;
 			if (isDraw) {
 				trigger.num = currentVal;
-				if (originalNum !== currentVal) game.log(player, "#g【推演】", `将摸牌数从 ${originalNum} 改为 ${currentVal}`);
+				if (originalNum !== currentVal) game.log(player, "#g〖推演〗", `将摸牌数从 ${originalNum} 改为 ${currentVal}`);
 			} else if (originalNum !== currentVal) {
-				game.log(player, "#g【推演】", `将弃牌数从 ${originalNum} 改为 ${currentVal}`);
+				game.log(player, "#g〖推演〗", `将弃牌数从 ${originalNum} 改为 ${currentVal}`);
 				const pos = helper.resolveDiscardPosition(trigger);
 				const pickNum = Math.min(currentVal, player.countCards(pos));
 				if (pickNum <= 0) { trigger.cards = []; } else {
@@ -1047,11 +1047,11 @@ export default {
 			if (currentAction !== "使用" && usedCards.length > 0) {
 				converted = true;
 				trigger.cancel();
-				if (currentAction === "重铸") { game.log(player, "#g【命戒】", "将", trigger.card, "改为重铸"); await player.recast(usedCards); }
-				else if (currentAction === "弃置") { game.log(player, "#g【命戒】", "将", trigger.card, "改为弃置"); await player.discard(usedCards); }
-				else if (currentAction === "打出") { game.log(player, "#g【命戒】", "将", trigger.card, "改为打出"); await player.respond({ cards: usedCards, card: trigger.card || get.autoViewAs(usedCards[0], void 0, false) }); }
+				if (currentAction === "重铸") { game.log(player, "#g〖命戒〗", "将", trigger.card, "改为重铸"); await player.recast(usedCards); }
+				else if (currentAction === "弃置") { game.log(player, "#g〖命戒〗", "将", trigger.card, "改为弃置"); await player.discard(usedCards); }
+				else if (currentAction === "打出") { game.log(player, "#g〖命戒〗", "将", trigger.card, "改为打出"); await player.respond({ cards: usedCards, card: trigger.card || get.autoViewAs(usedCards[0], void 0, false) }); }
 			} else {
-				game.log(player, "#g【命戒】", "本次牌正常使用");
+				game.log(player, "#g〖命戒〗", "本次牌正常使用");
 			}
 			if (!converted) await helper.promptExchange(player, "xu_mingjie");
 			player.changeZhuanhuanji("xu_mingjie");
@@ -1232,7 +1232,7 @@ export default {
 					if (loser) {
 						loser.storage._xu_had_hui = true;
 					}
-					game.log("#b" + get.translation(loser || "某角色"), "失去了", get.cnNumber(cards.length) + "张“启”牌", "，", "#g【聚民】", "计数 +" + cards.length);
+					game.log("#b" + get.translation(loser || "某角色"), "失去了", get.cnNumber(cards.length) + "张“启”牌", "，", "#g〖聚民〗", "计数 +" + cards.length);
 				},
 				sub: true,
 				skill_id: "xu_jumin_loseListener",
@@ -1374,7 +1374,7 @@ export default {
 			// 分配手牌上限额外值
 			player.storage.xu_zhiye_temp.push(list[0]);
 			player.syncStorage("xu_zhiye_temp");
-			game.log("#b" + get.translation(player), "发动了", "#g【致业】");
+			game.log("#b" + get.translation(player), "发动了", "#g〖致业〗");
 		},
 		group: ["xu_zhiye_draw", "xu_zhiye_assign", "xu_zhiye_end"],
 		subSkill: {
@@ -1427,7 +1427,7 @@ export default {
 					const minVal = Math.min.apply(Math, arr);
 					const idx = arr.indexOf(minVal);
 					arr[idx]++;
-					game.log("#b" + get.translation(player), "的", "#g【致业】", "数组更新为", "#y[" + arr.join(", ") + "]");
+					game.log("#b" + get.translation(player), "的", "#g〖致业〗", "数组更新为", "#y[" + arr.join(", ") + "]");
 					player.addTip("xu_zhiye", "致业 [" + arr.join(", ") + "]");
 				},
 				sub: true,
@@ -1536,7 +1536,7 @@ export default {
 		},
 		async content(event, trigger, player) {
 			const card = trigger.card;
-			game.log("#b" + get.translation(player), "发动了", "#g【奇略】");
+			game.log("#b" + get.translation(player), "发动了", "#g〖奇略〗");
 
 			const vcard = get.autoViewAs({ name: card.name, nature: card.nature, isCard: true, xu_qilve: true });
 
@@ -1644,7 +1644,7 @@ export default {
 				let text = `当前牌名：${poolText}<br>最后一个技能：${lastText}`;
 				if (lib.config.extension_虚界_xu_mo_lvbu == "false") {
 					const active = get.info("xu_liwu").isMinHpCheck(player);
-					text += `<br>【渴血】：${active ? "已激活（全场最低体力）" : "未激活"}`;
+					text += `<br>〖渴血〗：${active ? "已激活（全场最低体力）" : "未激活"}`;
 				}
 				return text;
 			},

@@ -4,5 +4,5 @@
 	"author": " <samp id='虚虚仙人'>虚虚仙人<style>#虚虚仙人{background-image: -webkit-linear-gradient(left, #147B96, #E6D205 25%, #147B96 50%, #E6D205 75%, #147B96);-webkit-text-fill-color: transparent;-webkit-background-clip: text;-webkit-background-size: 200% 100%;-webkit-animation:  maskedAnimation 8s infinite linear;font-size: 18px;}@keyframes maskedAnimation{0% {background-position: 0 0;}100% {background-position: -100% 0;}}</style></span>&<samp id='袅袅'>袅袅<style>#袅袅{background-image: -webkit-linear-gradient(left, #AFEEEE, #00FFFF 25%, #00CED1 50%, #00FFFF 75%, #AFEEEE);-webkit-text-fill-color: transparent;-webkit-background-clip: text;-webkit-background-size: 200% 100%;-webkit-animation:  maskedAnimation 8s infinite linear;font-size: 18px;}@keyframes maskedAnimation{0% {background-position: 0 0;}100% {background-position: -100% 0;}}</style></span>",
 	"diskURL": "",
 	"forumURL": "",
-	"version": "4.38"
+	"version": "4.39"
 }

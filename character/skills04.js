@@ -493,7 +493,7 @@ export default {
 				async content(event, trigger, player) {
 					if (event.triggername != "phaseBegin") {
 						const result = await player
-							.chooseBool("是否失去所有技能并获得【雷击】")
+							.chooseBool("是否失去所有技能并获得〖雷击〗")
 							.set("ai", () => get.event().getRand() > 0.5)
 							.forResult();
 						if (result.bool) {
@@ -883,7 +883,7 @@ export default {
 					})
 					.join(" → ");
 				if (suits.length === 1) {
-					return `${targetName} 本回合已用花色：${suitStr}<br>再使用其他花色牌时触发【奇袭】`;
+					return `${targetName} 本回合已用花色：${suitStr}<br>再使用其他花色牌时触发〖奇袭〗`;
 				}
 				return `${targetName} 本回合已用花色：${suitStr}<br>第二种花色：<span class="bluetext">${get.translation(suits[1] + "2")}</span>`;
 			},
@@ -1002,7 +1002,8 @@ export default {
 	},
 	xu_yingzi: {
 		trigger: {
-			player: ["gainAfter", "loseAsyncAfter"],
+			player: "gainAfter",
+			global: "loseAsyncAfter",
 		},
 		audio: "ext:虚界/audio:2",
 		forced: true,
@@ -1015,10 +1016,14 @@ export default {
 				return storage ? "摸一张牌" : "将其中一张牌交给一名其他角色";
 			},
 		},
-		filter(event, player) {
-			return event.getParent(2).name != "xu_yingzi" && event.cards;
+		filter(event, player, triggername) {
+			if (triggername === "gainAfter" && event.getParent("loseAsync", true)) return false;
+			if (event.getParent("xu_yingzi", true)) return false;
+			const cards = event.getg ? event.getg(player) : event.cards;
+			return Array.isArray(cards) && cards.length > 0;
 		},
 		async content(event, trigger, player) {
+			const gainCards = (trigger.getg ? trigger.getg(player) : trigger.cards) || [];
 			if (player.storage.xu_yingzi) {
 				await player.draw();
 				player.changeZhuanhuanji(event.name);
@@ -1028,8 +1033,10 @@ export default {
 				player.changeZhuanhuanji(event.name);
 				await player
 					.chooseToUse("使用其中一张牌", false)
+					.set("gainCards", gainCards)
 					.set("filterCard", function (card, player, event) {
-						return trigger.cards.includes(card) && lib.filter.filterCard.apply(this, arguments);
+						const cards = (event || _status.event).gainCards;
+						return Array.isArray(cards) && cards.includes(card) && lib.filter.filterCard.apply(this, arguments);
 					})
 					.set("addCount", false);
 				return;
@@ -1039,11 +1046,13 @@ export default {
 					selectCard: 1,
 					prompt: "将其中一张牌交给一名其他角色",
 					filterCard(card) {
-						return trigger.cards.includes(card);
+						const cards = _status.event.gainCards;
+						return Array.isArray(cards) && cards.includes(card);
 					},
 					forced: true,
 					filterTarget: lib.filter.notMe,
 				})
+				.set("gainCards", gainCards)
 				.forResult();
 			if (result.bool) {
 				player.line(result.targets, "green");
@@ -2099,7 +2108,7 @@ for (var i of cards) list.push(get.subtype(i));*/
 			const next = player.chooseToUse(function (card, player, event) {
 				return true;
 			});
-			next.set("openskilldialog", "【胆魄】:将所有手牌当一张【杀】使用");
+			next.set("openskilldialog", "〖胆魄〗:将所有手牌当一张【杀】使用");
 			next.set("_backupevent", "xu_danpo_backup");
 			next.backup("xu_danpo_backup");
 			await next;
@@ -2388,7 +2397,7 @@ for (var i of cards) list.push(get.subtype(i));*/
 				nopop: true,
 				async content(event, trigger, player) {
 					player.removeSkill("xu_yanliang_sunben");
-					game.log(player, "恢复了技能", "#g【颜良】");
+					game.log(player, "恢复了技能", "#g〖颜良〗");
 				},
 				sourceSkill: "xu_yanliang",
 				_priority: 1,
@@ -2443,7 +2452,7 @@ for (var i of cards) list.push(get.subtype(i));*/
 				},
 				async content(event, trigger, player) {
 					player.removeSkill("xu_wenchou_sunben");
-					game.log(player, "恢复了技能", "#g【文丑】");
+					game.log(player, "恢复了技能", "#g〖文丑〗");
 				},
 			},
 		},
@@ -2552,7 +2561,7 @@ for (var i of cards) list.push(get.subtype(i));*/
 		async content(event, trigger, player) {
 			let num = 2 + Math.min(player.getAllHistory("useSkill", i => i.skill == "xu_qizuo").length, 3),
 				cards = get.cards(num, true);
-			await player.showCards(cards, get.translation(player) + "发动了【奇佐】");
+			await player.showCards(cards, get.translation(player) + "发动了〖奇佐〗");
 		},
 		ai: {
 			order: 7,
@@ -3175,7 +3184,7 @@ game.log(list)*/
 				}
 				if (player == result.winner && lib.config.extension_虚界_xu_xin_yuanshao == "false") {
 					delete player.getStat("skill")[event.name];
-					game.log(player, "重置了【争锋】");
+					game.log(player, "重置了〖争锋〗");
 				}
 				const result1 = await player
 					.chooseControl()
@@ -3263,7 +3272,7 @@ game.log(list)*/
 		async content(event, trigger, player) {
 			if (player == trigger.player && lib.config.extension_虚界_xu_xin_yuanshao == "false") {
 				player.restoreSkill(event.name);
-				game.log(player, "重置了【诛逆】");
+				game.log(player, "重置了〖诛逆〗");
 			}
 			if (trigger.targets.length == 1) {
 				trigger.target.chooseToDiscard("he", get.info("xu_zhuni").getCards().length, true);
@@ -3729,7 +3738,7 @@ game.log(list)*/
 		async content(event, trigger, player) {
 			let num = Math.min(2, game.players.length);
 			const result = await player
-				.chooseTarget(num, "请选择【谋废】的目标", lib.translate.xu_moufei_info, true, function (card, player, target) {
+				.chooseTarget(num, "请选择〖谋废〗的目标", lib.translate.xu_moufei_info, true, function (card, player, target) {
 					return target != player;
 				})
 				.set("ai", function (target) {

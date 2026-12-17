@@ -47,9 +47,10 @@ if (lib.device || lib.node) {
 		yan: "宴",
 		yi: "疑",
 		wei: "威",
+		han: "汉",
 		sp: "SP",
 	};
-	const nonShenPrefixes = new Set(["xu", "xin", "mo", "mou", "yan", "yi", "wei", "sp"]);
+	const nonShenPrefixes = new Set(["xu", "xin", "mo", "mou", "yan", "yi", "wei", "han", "sp"]);
 	const prefixTokens = Object.values(prefixTokenMap).sort((a, b) => b.length - a.length);
 	const ensureComboPrefix = combo => {
 		if (!combo || lib.namePrefix.has(combo)) return;

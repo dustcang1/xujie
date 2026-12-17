@@ -286,7 +286,7 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 		return lib.translate["xu_jiefan_info"];
 	},
 	xu_gue() {
-		if (lib.config.extension_虚界_xu_huojun == "false") return "锁定技，<br>游戏开始时，你废除的你装备区<br>准备阶段，你随机恢复一个装备栏，随机使用一张对应副类别的装备牌，若没有已废除的装备栏，你摸三张牌。你杀死一名角色后，你摸一张牌并发动【孤扼】";
+		if (lib.config.extension_虚界_xu_huojun == "false") return "锁定技，<br>游戏开始时，你废除的你装备区<br>准备阶段，你随机恢复一个装备栏，随机使用一张对应副类别的装备牌，若没有已废除的装备栏，你摸三张牌。你杀死一名角色后，你摸一张牌并发动〖孤扼〗";
 		return lib.translate["xu_gue_info"];
 	},
 	xu_eyu() {
@@ -294,7 +294,7 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 		return lib.translate["xu_eyu_info"];
 	},
 	xu_mtongye() {
-		if (lib.config.extension_虚界_xu_msunquan == "false") return "当你发动〖制衡〗后，若你区域的牌包含：1，三种类型，你摸一张牌；2，四种花色，你可弃置两张相同花色的牌，视为使用一张不计入次数的基本牌；都有，【制衡】视为未发动过";
+		if (lib.config.extension_虚界_xu_msunquan == "false") return "当你发动〖制衡〗后，若你区域的牌包含：1，三种类型，你摸一张牌；2，四种花色，你可弃置两张相同花色的牌，视为使用一张不计入次数的基本牌；都有，〖制衡〗视为未发动过";
 		return lib.translate["xu_mtongye_info"];
 	},
 	xu_zhangchi() {
@@ -302,7 +302,7 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 		return lib.translate["xu_zhangchi_info"];
 	},
 	xu_danshou() {
-		if (lib.config.extension_虚界_xu_zhuran == "false") return "锁定技，<br>①当你成为一张基本牌/锦囊牌的目标后，你可以摸x张牌（x为你本回合成为此种牌目标次数且至多为三）若此时你的手牌数为最值你调整至均值（向上取整），若此牌目标数大于一，你令使用者代替你成为目标。<br>②当你一次性获得至少两张牌后，你本回合手牌上限加一，若y不小于4改为对至多y名角色造成一点伤害（y为你本回合【胆守②】发动次数）";
+		if (lib.config.extension_虚界_xu_zhuran == "false") return "锁定技，<br>①当你成为一张基本牌/锦囊牌的目标后，你可以摸x张牌（x为你本回合成为此种牌目标次数且至多为三）若此时你的手牌数为最值你调整至均值（向上取整），若此牌目标数大于一，你令使用者代替你成为目标。<br>②当你一次性获得至少两张牌后，你本回合手牌上限加一，若y不小于4改为对至多y名角色造成一点伤害（y为你本回合〖胆守②〗发动次数）";
 		return lib.translate["xu_danshou_info"];
 	},
 	xu_shebian() {
@@ -310,11 +310,11 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 		return lib.translate["xu_shebian_info"];
 	},
 	xu_zhengfeng() {
-		if (lib.config.extension_虚界_xu_xin_yuanshao == "false") return "每轮开始后或出牌阶段限一次，你可以与任意名角色拼点，拼点完后，你选择一项：1、视为对赢的角色使用一张【杀】；2、赢的角色视为对所有没赢的角色使用一张【杀】。若赢的角色为你，你重置【争锋】。结算完成后，若你因此造成伤害，你摸X张牌（X为本次结算因【争锋】受到伤害的角色数）";
+		if (lib.config.extension_虚界_xu_xin_yuanshao == "false") return "每轮开始后或出牌阶段限一次，你可以与任意名角色拼点，拼点完后，你选择一项：1、视为对赢的角色使用一张【杀】；2、赢的角色视为对所有没赢的角色使用一张【杀】。若赢的角色为你，你重置〖争锋〗。结算完成后，若你因此造成伤害，你摸X张牌（X为本次结算因〖争锋〗受到伤害的角色数）";
 		return lib.translate["xu_zhengfeng_info"];
 	},
 	xu_zhuni() {
-		if (lib.config.extension_虚界_xu_xin_yuanshao == "false") return "每回合限一次，当有角色使用【杀】指定一名角色为目标时，你可以令此【杀】对该目标外的所有其他角色无效，若有角色因此导致【杀】对其无效，此【杀】额外结算等同于无效角色的次数，否则目标角色弃置Y张牌（Y为本回合不因使用进入弃牌堆的牌数）。若使用者是你，你重置【诛逆】";
+		if (lib.config.extension_虚界_xu_xin_yuanshao == "false") return "每回合限一次，当有角色使用【杀】指定一名角色为目标时，你可以令此【杀】对该目标外的所有其他角色无效，若有角色因此导致【杀】对其无效，此【杀】额外结算等同于无效角色的次数，否则目标角色弃置Y张牌（Y为本回合不因使用进入弃牌堆的牌数）。若使用者是你，你重置〖诛逆〗";
 		return lib.translate["xu_zhuni_info"];
 	},
 	xu_jinao() {
@@ -368,7 +368,7 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 			const rest = names.slice(0, -1).map(n => `【${get.translation(n)}】`).join("、");
 			nameStr = `${rest}或${last}`;
 		}
-		const extra = "当你的体力值为全场最低时，你视为拥有【渴血】。";
+		const extra = "当你的体力值为全场最低时，你视为拥有〖渴血〗。";
 		const extraHtml = lib.config.extension_虚界_xu_mo_lvbu == "false" ? extra : `<span style='text-decoration:line-through'>${extra}</span>`;
 		return str + `若为${nameStr}，你可以移去此牌名并发动最后一个技能，否则你可以加入此牌名并失去最后一个技能。` + extraHtml;
 	},
@@ -401,10 +401,10 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 	xu_fuxi(player) {
 		const items = Array.isArray(player?.storage?.xu_fuxi) ? player.storage.xu_fuxi : [];
 		if (!items.length) {
-			return "回合结束时，你可将【衡察】一个项移入此技能末尾。每轮每项限一次，其他角色结束阶段，你可对其视为使用一张：____";
+			return "回合结束时，你可将〖衡察〗一个项移入此技能末尾。每轮每项限一次，其他角色结束阶段，你可对其视为使用一张：____";
 		}
 		const listStr = items.map((name, idx) => `<span class="bluetext">${idx + 1}.【${get.translation(name)}】</span>`).join("；");
-		return `回合结束时，你可将【衡察】一个项移入此技能末尾。每轮每项限一次，其他角色结束阶段，你可对其视为使用一张：${listStr}`;
+		return `回合结束时，你可将〖衡察〗一个项移入此技能末尾。每轮每项限一次，其他角色结束阶段，你可对其视为使用一张：${listStr}`;
 	},
 	xu_yaoli(player) {
 		const texts = {
@@ -425,7 +425,7 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 		const isYin = !!player?.storage?.xu_dianshi;
 		const p1 = isYin ? "①手牌" : '<span class="bluetext">①手牌</span>';
 		const p2 = isYin ? '<span class="bluetext">②体力</span>' : "②体力";
-		return `锁定技，转换技，每名角色限一次，当一名其他角色${p1}${p2}变化为0时，你删去【邀离】首项并令其将之调整至对应上限。若无可删项，你可将势力由神改为其他势力来发动。`;
+		return `锁定技，转换技，每名角色限一次，当一名其他角色${p1}${p2}变化为0时，你删去〖邀离〗首项并令其将之调整至对应上限。若无可删项，你可将势力由神改为其他势力来发动。`;
 	},
 	xu_yingmou(player) {
 		const defaults = ["shunshou", "huogong", "guohe"];
@@ -441,10 +441,10 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 	xu_xunji(player) {
 		const isFull = lib.config.extension_虚界_xu_pangtong == "false";
 		if (!isFull) {
-			return "当一名其他角色手牌变为1时，你可对其视为使用【颖谋】内的一张牌且那个牌名改为【杀】。<span style='text-decoration:line-through'>若因此【颖谋】牌名全为【杀】，此技能的【杀】改为随机普通锦囊牌。</span>";
+			return "当一名其他角色手牌变为1时，你可对其视为使用〖颖谋〗内的一张牌且那个牌名改为【杀】。<span style='text-decoration:line-through'>若因此〖颖谋〗牌名全为【杀】，此技能的【杀】改为随机普通锦囊牌。</span>";
 		}
 		const targetWord = player?.storage?.xu_xunji_trick ? '<span class="bluetext">随机普通锦囊牌</span>' : "【杀】";
-		return `当一名其他角色手牌变为1时，你可对其视为使用【颖谋】内的一张牌且那个牌名改为${targetWord}。若因此【颖谋】牌名全为【杀】，此技能的【杀】改为随机普通锦囊牌。`;
+		return `当一名其他角色手牌变为1时，你可对其视为使用〖颖谋〗内的一张牌且那个牌名改为${targetWord}。若因此〖颖谋〗牌名全为【杀】，此技能的【杀】改为随机普通锦囊牌。`;
 	},
 	xu_cunshen(player) {
 		let realmIdx = Number(player?.storage?.xu_cunshen_realm);
@@ -454,8 +454,8 @@ return player.getStorage('xu_qisi').length>2?"<span class='bluetext'>装备</spa
 		const diText = fmt(realmIdx === 1, "地：手牌区");
 		const renText = fmt(realmIdx === 2, "人：装备区");
 		const isYin = !!player?.storage?.xu_cunshen;
-		const yinText = fmt(isYin, "阴：【登斋】");
-		const yangText = fmt(!isYin, "阳：【入靖】");
+		const yinText = fmt(isYin, "阴：〖登斋〗");
+		const yangText = fmt(!isYin, "阳：〖入靖〗");
 		return `转换技、锁定技。当你在${tianText}、${diText}、${renText}，区域内牌的花色相同时，令一名其他角色获得：${yinText}；${yangText}，直至其下回合结束。`;
 	},
 };

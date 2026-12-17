@@ -278,7 +278,7 @@ export default {
 			let newCardName = hs[0].name;
 			if (hs.length > 1) {
 				const res1 = await player
-					.chooseCardButton("校释：选择一张即时牌替换【唇舞】中的一张牌", hs, true)
+					.chooseCardButton("校释：选择一张即时牌替换〖唇舞〗中的一张牌", hs, true)
 					.set("ai", button => get.player().getUseValue(button.link))
 					.forResult();
 				if (res1.bool && res1.links?.length) {
@@ -288,7 +288,7 @@ export default {
 
 			const vcards = pool.map(name => [get.type(name), "", name]);
 			const res2 = await player
-				.chooseButton(["校释：请选择要被替换的【唇舞】牌名", [vcards, "vcard"]], true)
+				.chooseButton(["校释：请选择要被替换的〖唇舞〗牌名", [vcards, "vcard"]], true)
 				.set("newType", get.type(newCardName))
 				.set("ai", button => {
 					const p = get.player();
@@ -301,7 +301,7 @@ export default {
 				const oldName = res2.links[0][2];
 				player.unmarkAuto("xu_chunwu", oldName);
 				player.markAuto("xu_chunwu", newCardName);
-				game.log(player, "将【唇舞】中的", `#y【${get.translation(oldName)}】`, "替换为", `#y【${get.translation(newCardName)}】`);
+				game.log(player, "将〖唇舞〗中的", `#y【${get.translation(oldName)}】`, "替换为", `#y【${get.translation(newCardName)}】`);
 				if (get.type(oldName) == get.type(newCardName)) {
 					await player.recover();
 				}
@@ -745,7 +745,7 @@ export default {
 			if (countX >= 4) {
 				if (countY >= 3) {
 					delete player.getStat("skill")["xu_mzhiheng"];
-					game.log(player, "重置了", "#g【制衡】");
+					game.log(player, "重置了", "#g〖制衡〗");
 				}
 				const next = player
 					.chooseToDiscard(get.prompt("xu_mtongye"), "弃置两张花色相同的牌视为你使用一张无次数限制的基本牌", "he", 2, function (card, player) {
@@ -1237,7 +1237,7 @@ export default {
 			global: "phaseAfter",
 		},
 		direct: true,
-		content: function () {
+		async content(event, trigger, player) {
 			player.removeMark("xu_jiuchi1", player.countMark("xu_jiuchi1"));
 		},
 		ai: {
@@ -1429,7 +1429,7 @@ export default {
 			player: "drawBegin",
 		},
 		forced: true,
-		content: function () {
+		async content(event, trigger, player) {
 			trigger.bottom = true;
 		},
 		ai: {
@@ -1750,7 +1750,7 @@ export default {
 				const lastPlayer = alive[0];
 				if (lastPlayer && lastPlayer != player) {
 					lastPlayer.addSkill("xu_xiandeng");
-					game.log(player, "令末号位", lastPlayer, "获得了", "#g【先登】");
+					game.log(player, "令末号位", lastPlayer, "获得了", "#g〖先登〗");
 				}
 				if (isQuyi) {
 					await player.removeSkill("xu_xiandeng");
@@ -1771,7 +1771,7 @@ export default {
 				game.delayx(0.5);
 				player.insertPhase();
 			} else {
-				game.log("一号位已死亡，", player, "【先登】失效并失去1点体力");
+				game.log("一号位已死亡，", player, "〖先登〗失效并失去1点体力");
 				await player.loseHp();
 			}
 		},
@@ -1843,7 +1843,7 @@ export default {
 			if (!resultx.cards.length) return;
 			const cards = resultx.cards;
 			const card = cards[0];
-			await player.showCards(cards, get.translation(player) + "发动了【天道】");
+			await player.showCards(cards, get.translation(player) + "发动了〖天道〗");
 			const name = card.name;
 			const color = get.color(card);
 			if (get.color(cards1) == color) {
@@ -1890,7 +1890,7 @@ export default {
 					source: "damageSource",
 				},
 				forced: true,
-				content() {
+				async content(event, trigger, player) {
 					player.addMark("xu_tiandao_damage");
 				},
 				marktext: "天",
@@ -2093,7 +2093,7 @@ export default {
 				filter(event, player) {
 					return player.hasSkill("xu_dunshi2");
 				},
-				content() {
+				async content(event, trigger, player) {
 					trigger.num = 0;
 				},
 			},
@@ -2766,7 +2766,7 @@ export default {
 				firstDo: true,
 				silent: true,
 				direct: true,
-				content: function () {
+				async content(event, trigger, player) {
 					player.removeMark("xu_shensu", player.countMark("xu_shensu"));
 				},
 			},
@@ -2996,7 +2996,7 @@ export default {
 					} while (true);
 					return null;
 				},
-				prompt: "是否发动【舍宴】？",
+				prompt: "是否发动〖舍宴〗？",
 				prompt2: function (event, player) {
 					return "使用一张目标为" + get.translation(event.getl(event.player).cards2.length) + "【五谷丰登】";
 				},

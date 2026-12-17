@@ -1445,7 +1445,7 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 				},
 				forced: true,
 				locked: false,
-				content() {
+				async content(event, trigger, player) {
 					trigger.cancel();
 				},
 			},
@@ -1459,9 +1459,14 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 		trigger: { player: "phaseZhunbeiBegin" },
 		audio: "ext:虚界/audio:2",
 		forced: true,
-		logTarget: () => game.filterPlayer(target => target.group == "qun" && target != get.player()).sortBySeat(),
+		locked: true,
+		logTarget: (event, player) => game.filterPlayer(target => target.group == "qun" && target != player).sortBySeat(),
 		async content(event, trigger, player) {
-			for (const target of event.targets) {
+			const targets =
+				Array.isArray(event.targets) && event.targets.length
+					? event.targets
+					: game.filterPlayer(target => target.group == "qun" && target != player).sortBySeat();
+			for (const target of targets) {
 				if (!target.isIn()) {
 					continue;
 				}
@@ -1998,7 +2003,7 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 			const seenCharNames = new Set();
 			const seenSkillNames = new Set();
 			const triggerName =
-				event.triggername == "recoverEnd" ? ["recoverEnd", "recoverAfter"][Math.floor(get.event().getRand() * 2)] : event.triggername;
+				event.triggername == "recoverEnd" ? ["recoverEnd", "recoverAfter"][Math.floor(get.event().getRand("xu_pingjian_recover") * 2)] : event.triggername;
 			const targetPlayer = trigger.player || player;
 
 			for (const name of characterList) {
@@ -2065,7 +2070,7 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 			}
 			if (!candidates.length) return;
 
-			const skill = candidates[Math.floor(get.event().getRand() * candidates.length)];
+			const skill = candidates[Math.floor(get.event().getRand("xu_pingjian_skill") * candidates.length)];
 			player.markAuto("xu_pingjian", [skill]);
 			player.addTempSkill("xu_pingjian_temp");
 
@@ -2702,7 +2707,7 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 				direct: true,
 				firstDo: true,
 				charlotte: true,
-				content() {
+				async content(event, trigger, player) {
 					trigger.setContent(lib.skill.xu_zhuoshi_jiu.jiuContent);
 				},
 				async jiuContent(event, trigger, player) {
@@ -3588,7 +3593,7 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 				}
 			} else if (control === "用牌") {
 				trigger.effectCount++;
-				game.log(player, trigger.card, "因", "#g【锐克】", "额外结算一次");
+				game.log(player, trigger.card, "因", "#g〖锐克〗", "额外结算一次");
 			}
 		},
 		ai: {
@@ -3751,7 +3756,7 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 								.set("zhonghui", player)
 								.set("spadeCount", spades.length)
 								.set("prompt", `养晦：是否对${get.translation(player)}使用一张【桃】？`)
-								.set("prompt2", spades.length ? `若不使用，你手牌中所有♠牌（共${spades.length}张）将转化为【毒】` : "若不使用，直接从【养晦】中移除")
+								.set("prompt2", spades.length ? `若不使用，你手牌中所有♠牌（共${spades.length}张）将转化为【毒】` : "若不使用，直接从〖养晦〗中移除")
 								.set("ai", card => {
 									const ev = get.event();
 									const att = get.attitude(get.player(), ev.zhonghui);
@@ -3947,7 +3952,7 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 				lastDo: true,
 				async content(event, trigger, player) {
 					player.removeSkill(event.name);
-					game.log(player, "恢复了技能", "#g【肆散】");
+					game.log(player, "恢复了技能", "#g〖肆散〗");
 				},
 			},
 		},
@@ -3958,7 +3963,8 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 		onremove: true,
 		intro: {
 			content(storage) {
-				return "已记录牌名：" + get.translation(get.translation(storage));
+				const list = Array.isArray(storage) ? storage : storage ? [storage] : [];
+				return "已记录牌名：" + (list.length ? list.map(n => `【${get.translation(n)}】`).join("、") : "无");
 			},
 		},
 		filter(event, player) {

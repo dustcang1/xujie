@@ -2,11 +2,12 @@ import { lib, game, ui, get, ai, _status } from "../../../noname.js";
 import { characterData } from "../character/characterData.js";
 import { characterIntro } from "../character/characterIntro.js";
 import { translate } from "../character/translate.js";
+import { sihaiguobianData } from "../sihaiguobian/index.js";
 import { update } from "../update.js";
 import { VERSION as xuVersion } from "../version.js";
 import { openXuHotUpdater } from "./updater.js";
 
-const xuGroupOrder = ["wei", "shu", "wu", "qun", "jin", "xu_xijin", "shen", "devil"];
+const xuGroupOrder = ["wei", "shu", "wu", "qun", "jin", "xu_xijin", "xu_han", "shen", "devil"];
 const xuGroupMeta = {
 	wei: { label: "魏", color: "#5c9ce6" },
 	shu: { label: "蜀", color: "#e6685c" },
@@ -14,13 +15,14 @@ const xuGroupMeta = {
 	qun: { label: "群", color: "#d4d4d4" },
 	jin: { label: "晋", color: "#b37feb" },
 	xu_xijin: { label: "西晋", color: "#87d7ff" },
+	xu_han: { label: "汉", color: "#e6a945" },
 	shen: { label: "神", color: "#ffd700" },
 	devil: { label: "魔", color: "#d44b7a" },
 };
 
 function getXuCharStats() {
 	const counts = {};
-	const entries = Object.values(characterData);
+	const entries = Object.values({ ...characterData, ...(sihaiguobianData?.character || {}) });
 	for (const info of entries) {
 		const g = info?.group || "qun";
 		counts[g] = (counts[g] || 0) + 1;
@@ -156,11 +158,13 @@ const xuIntroBodyHtml =
 	`<div style="position:static;margin-top:7px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.14);color:#ccc;font-size:12px;">支持联机（部分特殊技能可能不适配）；点击下方「武将版本切换」可随时检索并切换武将版本。</div>`;
 
 function getXuDesignerCredits() {
-	const introMap = lib.characterIntro || characterIntro || {};
+	const allData = { ...characterData, ...(sihaiguobianData?.character || {}) };
+	const fallbackIntro = { ...characterIntro, ...(sihaiguobianData?.characterIntro || {}) };
+	const fallbackTr = { ...translate, ...(sihaiguobianData?.translate || {}) };
 	const byDesigner = {};
 	const re = /(?:设计|作者)[：:]?\s*([^\r\n，,；;]+)/;
-	for (const id of Object.keys(characterData)) {
-		const intro = introMap[id];
+	for (const id of Object.keys(allData)) {
+		const intro = lib.characterIntro?.[id] || fallbackIntro[id];
 		if (!intro) continue;
 		const match = String(intro).match(re);
 		const designer = match ? match[1].split("<")[0].trim() : "";
@@ -168,8 +172,8 @@ function getXuDesignerCredits() {
 		if (!byDesigner[designer]) byDesigner[designer] = [];
 		byDesigner[designer].push({
 			id,
-			name: lib.translate?.[id] || translate?.[id] || id,
-			group: characterData[id]?.group || "qun",
+			name: lib.translate?.[id] || fallbackTr[id] || id,
+			group: allData[id]?.group || "qun",
 		});
 	}
 	return Object.entries(byDesigner)
@@ -648,7 +652,7 @@ function buildXuVersionDiffBodyHtml(diffs) {
 		.map(
 			d =>
 				`<div style="position:static;margin-bottom:8px;">` +
-				`<div style="position:static;color:#ffd700;font-weight:bold;margin-bottom:4px;">【${d.skillName}】</div>` +
+				`<div style="position:static;color:#ffd700;font-weight:bold;margin-bottom:4px;">〖${d.skillName}〗</div>` +
 				`<div style="position:static;padding:5px 7px;margin-bottom:4px;border-radius:5px;background:rgba(92,156,230,0.12);border-left:2px solid #5c9ce6;">` +
 				`<span style="position:static;color:#8cc4ff;font-weight:bold;">普通：</span>${d.normalText}` +
 				`</div>` +

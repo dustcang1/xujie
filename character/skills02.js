@@ -96,7 +96,7 @@ export default {
 		},
 		async cost(event, trigger, player) {
 			event.result = await player
-				.chooseTarget(get.prompt("xu_junzhi"), "视为使用一张【决斗】（结算期间最短路径角色视为拥有【看破】）", (card, player, target) => {
+				.chooseTarget(get.prompt("xu_junzhi"), "视为使用一张【决斗】（结算期间最短路径角色视为拥有〖看破〗）", (card, player, target) => {
 					return player.canUse({ name: "juedou", isCard: true }, target);
 				})
 				.set("ai", target => {
@@ -397,7 +397,7 @@ export default {
 				filter(event, player) {
 					return event?.player?.hasStorage("xu_xiuxi_clear", player);
 				},
-				content() {
+				async content(event, trigger, player) {
 					game.filterPlayer().forEach(i => {
 						i.removeSkill("xu_xiuxi_use");
 						delete i?.storage?.xu_xiuxi_use;
@@ -643,7 +643,7 @@ export default {
 				filter(event, player) {
 					return event.cards?.length;
 				},
-				content() {
+				async content(event, trigger, player) {
 					trigger.cancel();
 				},
 			},
@@ -1169,7 +1169,7 @@ export default {
 				filter(event, player) {
 					return event?.card?.xu_huangzui;
 				},
-				content() {
+				async content(event, trigger, player) {
 					trigger.setContent(lib.skill.xu_huangzui_jiu.jiuContent);
 				},
 				async jiuContent(event, trigger, player) {
@@ -1401,10 +1401,29 @@ export default {
 	//吕蒙
 	xu_zhengdu: {
 		trigger: {
-			player: ["loseAfter", "loseAsyncAfter"],
+			player: "loseAfter",
+			global: "loseAsyncAfter",
 		},
-		filter(event, player) {
+		filter(event, player, triggername) {
 			if (player !== _status.currentPhase) return false;
+			if (triggername === "loseAfter" && event.getParent("loseAsync", true)) return false;
+			if (player.hasSkill("xu_zhengdu_used")) {
+				return false;
+			}
+			if (event.name === "loseAsync") {
+				if (event.getlx === false || (event.type !== "discard" && event.position != ui.discardPile)) {
+					return false;
+				}
+				const l = event.getl?.(player);
+				const cards = l?.cards2 || l?.cards || [];
+				for (var i of cards) {
+					var owner = l?.hs?.includes(i) ? player : false;
+					if (get.type(i, null, owner) == "basic") {
+						return true;
+					}
+				}
+				return false;
+			}
 			if (event.name.indexOf("lose") == 0) {
 				if (event.getlx === false || event.position != ui.discardPile) {
 					return false;
@@ -1414,9 +1433,6 @@ export default {
 				if (evt.relatedEvent && evt.relatedEvent.name == "useCard") {
 					return false;
 				}
-			}
-			if (player.hasSkill("xu_zhengdu_used")) {
-				return false;
 			}
 			for (var i of event.cards) {
 				var owner = false;
@@ -1762,7 +1778,7 @@ export default {
 				if (stat && stat[event.name]) {
 					delete stat[event.name];
 				}
-				game.log(player, "重置了", "#g【狭征】");
+				game.log(player, "重置了", "#g〖狭征〗");
 			}
 		},
 		ai: {
@@ -1846,7 +1862,7 @@ export default {
 				})
 				.forResult();
 			if (result.bool && result.cards?.length) {
-				await player.showCards(result.cards, `${get.translation(player)}对${get.translation(target)}发动了【夙智】`);
+				await player.showCards(result.cards, `${get.translation(player)}对${get.translation(target)}发动了〖夙智〗`);
 				if (target.isIn()) {
 					target.addTempSkill(event.name + "_viewas");
 					target.addGaintag(result.cards, "xu_suzhi_viewas");
@@ -2040,7 +2056,7 @@ export default {
 				var num = Math.floor(Math.random() * (target.countCards("h") - 1 + 1) + 1);
 				var cardsx = target.getCards("h").randomGets(num);
 				if (!cardsx) return false;
-				player.showCards(cardsx, `${get.translation(player)}对${get.translation(target)}发动了【死效】`);
+				player.showCards(cardsx, `${get.translation(player)}对${get.translation(target)}发动了〖死效〗`);
 				var yings = cardsx.filter(i => i.name == "ying");
 				var cards = target.getCards("h").filter(i => !cardsx.includes(i) && !yings.includes(i));
 				if (cards.length && yings.length) {
@@ -2422,7 +2438,7 @@ export default {
 					if (!event.isFirstTarget) return false;
 					return event.card?.name == "sha" && event.targets?.some(i => !player.getStorage("xu_porong_use").includes(i));
 				},
-				content() {
+				async content(event, trigger, player) {
 					const targets = game.filterPlayer(target => player.getStorage("xu_porong_use").includes(target));
 					if (targets.length) {
 						trigger.targets.addArray(targets);
@@ -2559,7 +2575,7 @@ export default {
 				mark: true,
 				marktext: "挚",
 				intro: {
-					content: "本回合【飞挚】的发动时机已改为“每阶段开始时”",
+					content: "本回合〖飞挚〗的发动时机已改为“每阶段开始时”",
 				},
 				sub: true,
 				sourceSkill: "xu_feizhi",
@@ -3052,7 +3068,7 @@ break
 				},
 				silent: true,
 				charlotte: true,
-				content() {
+				async content(event, trigger, player) {
 					trigger.cancel();
 				},
 			},
