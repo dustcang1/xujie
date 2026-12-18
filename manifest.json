@@ -1,7 +1,7 @@
 {
-    "version":  "4.4",
-    "changelogId":  "4.4-20261218-1",
-    "updatedAt":  "2026-12-18 22:57:15",
+    "version":  "4.40",
+    "changelogId":  "4.40-20261218-1",
+    "updatedAt":  "2026-12-18 23:05:10",
     "notes":  [
                   "适配无名杀版本：1.11.6.2",
                   "「四海国变」独立武将包扩充（新增 7 名武将，均配完整原画与技能/阵亡语音，设计：廷玉）：",
@@ -2969,8 +2969,8 @@
                                                         "hash":  "e725af3dff3d"
                                                     },
                   "info.json":  {
-                                    "size":  1071,
-                                    "hash":  "31cd81f08cfd"
+                                    "size":  1072,
+                                    "hash":  "6942cfebbf1d"
                                 },
                   "LICENSE":  {
                                   "size":  35147,
@@ -3029,12 +3029,12 @@
                                                 "hash":  "9e6f53c28606"
                                             },
                   "update.js":  {
-                                    "size":  1779,
-                                    "hash":  "d478fa31905e"
+                                    "size":  1780,
+                                    "hash":  "01670b769604"
                                 },
                   "version.js":  {
-                                     "size":  27,
-                                     "hash":  "cf663c6b5f01"
+                                     "size":  30,
+                                     "hash":  "69a73ac41c76"
                                  }
               }
 }

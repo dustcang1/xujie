@@ -1,1 +1,1 @@
-export let VERSION = 4.4;
+export let VERSION = "4.40";
