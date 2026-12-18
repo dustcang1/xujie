@@ -1062,12 +1062,16 @@ export default {
 					if (player.storage.xu_zhexu_slashPhase === game.phaseNumber) return false;
 					if (event._xu_zhexu_first !== player) return false;
 					const lost = get.info("xu_zhexu").getLostPlayersThisTurn(player);
-					return lost.some(t => t !== player && t.isIn() && player.canUse({ name: "sha", isCard: true }, t, false));
+					return lost.some(
+						t => t && t.isIn() && (t === player || player.canUse({ name: "sha", isCard: true }, t, false))
+					);
 				},
 				async content(event, trigger, player) {
 					player.storage.xu_zhexu_slashPhase = game.phaseNumber;
 					const lost = get.info("xu_zhexu").getLostPlayersThisTurn(player);
-					const candidates = lost.filter(t => t !== player && t.isIn() && player.canUse({ name: "sha", isCard: true }, t, false));
+					const candidates = lost.filter(
+						t => t && t.isIn() && (t === player || player.canUse({ name: "sha", isCard: true }, t, false))
+					);
 					if (!candidates.length) return;
 					const maxHand = Math.max(...candidates.map(t => t.countCards("h")));
 					const topTargets = candidates.filter(t => t.countCards("h") === maxHand);
@@ -1198,7 +1202,12 @@ export default {
 		async cost(event, trigger, player) {
 			const result = await player
 				.chooseBool(get.prompt("xu_xiajian"), "亮出牌堆顶一张牌并令一名其他角色视为使用")
-				.set("ai", () => true)
+				.set("ai", () => {
+					const p = _status.event.player;
+					// 只要场上有友方或其他可操控角色，通常发动收益为正；仅在自己濒死且无友方时保守
+					const hasAlly = game.hasPlayer(t => t !== p && get.attitude(p, t) > 0);
+					return hasAlly || p.hp >= 2;
+				})
 				.forResult();
 			event.result = {
 				bool: result.bool,
@@ -1782,7 +1791,17 @@ export default {
 							if (mine.color == theirs.color) {
 								const choice = await player
 									.chooseBool("不剑：双方响应牌颜色相同，是否摸一张牌？", "取消则收回响应牌并终止结算")
-									.set("ai", () => true)
+									.set("bujianCount", (player.storage.xu_bujian_cards || []).length)
+									.set("ai", () => {
+										const evt = _status.event;
+										const p = evt.player;
+										const shaLeft = p.countCards("h", c => get.name(c, p) === "sha");
+										const banked = evt.bujianCount || 0;
+										// 若已攒下>=3张响应牌，或手里已无【杀】继续拼决斗，取消收回响应牌并终止决斗更赚
+										if (banked >= 3) return false;
+										if (shaLeft === 0 && p.hp <= 2) return false;
+										return true;
+									})
 									.forResult();
 								if (choice?.bool) {
 									await player.draw(1);

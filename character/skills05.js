@@ -636,7 +636,13 @@ export default {
 			const candidates = game.players.filter(p => p.countCards("h") > 0);
 			const targetResult = await player
 				.chooseTarget("选择要展示手牌的角色", [1, candidates.length], true, (card, p, target) => candidates.includes(target))
-				.set("ai", () => 1)
+				.set("ai", target => {
+					const p = _status.event.player;
+					const att = get.attitude(p, target);
+					// 优先选敌方（且手牌不多不少更容易凑不重复牌名并拆牌），避免暴露并弃置队友牌
+					if (att < 0) return -att + (target.countCards("h") <= 3 ? 2 : 0.5);
+					return -5;
+				})
 				.forResult();
 			if (!targetResult.bool) {
 				event.result = false;
@@ -657,7 +663,15 @@ export default {
 				if (!target.countCards("h")) continue;
 				const pickResult = await player
 					.choosePlayerCard(target, "h", [1, target.countCards("h")], `选择 ${get.translation(target)} 的任意张手牌`, `展示${get.translation(target)}任意张手牌`)
-					.set("ai", () => 1)
+					.set("weixiTarget", target)
+					.set("ai", button => {
+						const evt = _status.event;
+						const selected = ui.selected.buttons ? ui.selected.buttons.length : 0;
+						const att = get.attitude(evt.player, evt.weixiTarget);
+						// 敌方选1~2张提高不重复弃牌成功率；友方尽量只选1张减少损失
+						if (att < 0) return selected < 2 ? 2 : 0;
+						return selected < 1 ? 1 : 0;
+					})
 					.forResult();
 				if (!pickResult.bool || !pickResult.cards || pickResult.cards.length === 0) {
 					continue;

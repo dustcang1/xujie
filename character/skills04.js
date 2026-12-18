@@ -3191,9 +3191,23 @@ game.log(list)*/
 					.set("controls", choices)
 					.set("choiceList", choiceList)
 					.set("prompt", "请选择一项")
+					.set("pindianWinner", result.winner)
+					.set("pindianTargets", targets.slice())
 					.set("ai", () => {
-						var choices = _status.event.controls.slice();
-						return choices.randomGet();
+						const evt = _status.event;
+						const p = evt.player;
+						const winner = evt.pindianWinner;
+						const sha = { name: "sha", isCard: true };
+						const opt1 = winner && p.canUse(sha, winner, false) ? get.effect(winner, sha, p, p) : -Infinity;
+						const losers = [...(evt.pindianTargets || []), p].filter(t => t && t !== winner && t.isIn());
+						let opt2 = 0;
+						for (const l of losers) {
+							if (winner && winner.canUse(sha, l, false)) {
+								opt2 += get.effect(l, sha, winner, p);
+							}
+						}
+						if (opt1 <= 0 && opt2 <= 0) return "cancel2";
+						return opt1 >= opt2 ? "选项一" : "选项二";
 					})
 					.forResult();
 				if (result1.control == "cancel2") return;
@@ -4271,9 +4285,17 @@ const cards = ["cardPile", "discardPile"].map(pos => Array.from(ui[pos].childNod
 					.set("controls", choices)
 					.set("choiceList", choiceList)
 					.set("prompt", "请选择一项")
+					.set("dangduanDiscardNum", num3)
 					.set("ai", () => {
-						var choices = _status.event.controls.slice();
-						return choices.randomGet();
+						const evt = _status.event;
+						const p = evt.player;
+						const ctrls = evt.controls || [];
+						if (!ctrls.includes("选项二")) return "选项一";
+						if (p.hp <= 1) return "选项二";
+						const need = evt.dangduanDiscardNum || 1;
+						if (p.hp >= 3 && need >= 3) return "选项一";
+						if (p.hp >= 2 && need >= 4 && !p.hasSkillTag("maixie")) return "选项一";
+						return "选项二";
 					})
 					.forResult();
 				if (result.control == "选项二") {

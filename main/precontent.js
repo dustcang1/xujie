@@ -207,6 +207,9 @@ export async function precontent(config, pack) {
 	for (const [key, cfg] of Object.entries(basePrefixes)) {
 		lib.namePrefix.set(key, cfg);
 	}
+	if (!lib.namePrefix.has("群")) {
+		lib.namePrefix.set("群", { color: "#d8c8a0", nature: "soilmm" });
+	}
 	const comboPrefixes = [
 		["虚", "神"],
 		["虚", "谋"],
@@ -217,6 +220,7 @@ export async function precontent(config, pack) {
 		["虚", "疑"],
 		["虚", "威"],
 		["虚", "汉"],
+		["虚", "群"],
 	];
 	for (const parts of comboPrefixes) {
 		lib.namePrefix.set(parts.join(""), {

@@ -288,7 +288,16 @@ export default {
 			if (lib.config.extension_虚界_xu_huaxiong == "false") prompt += "并摸一张牌";
 			const result = await player
 				.chooseBool("轻敌", prompt)
-				.set("ai", () => true)
+				.set("qingdiDraw", lib.config.extension_虚界_xu_huaxiong == "false")
+				.set("ai", () => {
+					const evt = _status.event;
+					const p = evt.player;
+					// 濒死/低血量优先回血保命；带摸牌配置且有足够牌抵消回合末弃牌时也值得发动
+					if (p.hp <= 2) return true;
+					const cards = p.countCards("he");
+					if (evt.qingdiDraw) return cards >= 2;
+					return cards >= 4 && p.getDamagedHp() >= 2;
+				})
 				.forResult();
 			if (result.bool) {
 				await player.recover();
@@ -681,11 +690,31 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 			}
 		},
 		ai: {
-			order: 8,
+			order: 7.5,
 			expose: 0.3,
 			threaten: 1.8,
 			result: {
-				target: -1,
+				player(player) {
+					const cards = player.getCards("hesj", c => get.type(c) != "basic");
+					if (!cards.length) return 0;
+					let score = 0;
+					let hasEquip = false;
+					for (const c of cards) {
+						const pos = get.position(c);
+						if (pos === "j") {
+							score += 4; // 重铸判定区延时锦囊血赚
+						} else {
+							const val = get.value(c, player);
+							if (get.type(c) === "equip") hasEquip = true;
+							// 手牌/装备区重铸相当于以旧换新（约5分），低价值牌换牌赚，高价值牌亏
+							score += (pos === "e" ? 4.5 : 5.2) - val;
+						}
+					}
+					if (hasEquip && player.countCards("h", c => get.name(c, player) === "sha") > 0) {
+						score += 2.5; // 换取下张牌不可响应强命
+					}
+					return score > 0.5 ? score : 0;
+				},
 			},
 		},
 		group: "xu_cuiren_damage",
@@ -2206,7 +2235,24 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 					const resultx = await player
 						.chooseControl(controls, "cancel2")
 						.set("dialog", ["〖评鉴〗：请选择要发动的技能", [Object.keys(list), "character"]])
-						.set("ai", () => 0)
+						.set("ai", () => {
+							const evt = _status.event;
+							const listCtrls = (evt.controls || []).filter(c => c !== "cancel2");
+							if (!listCtrls.length) return "cancel2";
+							let best = listCtrls[0];
+							let bestScore = -Infinity;
+							for (const sk of listCtrls) {
+								const info = get.info(sk);
+								const thr = typeof info?.ai?.threaten === "number" ? info.ai.threaten : 1.2;
+								const ord = typeof info?.ai?.order === "number" ? info.ai.order * 0.15 : 0.8;
+								const score = thr + ord;
+								if (score > bestScore) {
+									bestScore = score;
+									best = sk;
+								}
+							}
+							return best;
+						})
 						.forResult();
 					const control = resultx.control;
 					if (control && control !== "cancel2") {

@@ -904,7 +904,22 @@ export default {
 					if (noRecover.length) {
 						const result = await player
 							.chooseBool("〖觥伐〗", "是否视为对" + get.translation(noRecover) + "使用一张【万箭齐发】")
-							.set("ai", () => true)
+							.set("gongfaTargets", noRecover.slice())
+							.set("gongfaCard", card)
+							.set("ai", () => {
+								const evt = _status.event;
+								const p = evt.player;
+								const tgts = (evt.gongfaTargets || []).filter(t => t && t.isIn() && p.canUse(evt.gongfaCard, t));
+								if (!tgts.length) return false;
+								let eff = 0;
+								for (const t of tgts) {
+									let e = get.effect(t, evt.gongfaCard, p, p);
+									if (get.attitude(p, t) > 0 && t.hp <= 1 && t.countCards("h") <= 1) e -= 3;
+									if (get.attitude(p, t) < 0 && t.countCards("h") <= 1) e += 1.5;
+									eff += e;
+								}
+								return eff > 0;
+							})
 							.forResult();
 						if (result.bool) {
 							if (player.hasUseTarget(card)) {
