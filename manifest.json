@@ -1,7 +1,7 @@
 {
     "version":  "4.40",
     "changelogId":  "4.40-20261219-1",
-    "updatedAt":  "2026-12-19 17:17:25",
+    "updatedAt":  "2026-12-19 17:21:31",
     "notes":  [
                   "适配无名杀版本：1.11.6.2",
                   "虚界主包新增 1 名武将：虚羊献容（西晋 3体力，称号「荣辱由时」，设计：木铎，技能〖废立〗，衍生〖凤牢〗〖凤临〗；支持获得/失去〖凤牢〗双形态原画切换，配 9 条技能语音；技能池排除主公技）",
@@ -2492,8 +2492,8 @@
                                              "hash":  "97b175d7b6d8"
                                          },
                   "card/card.js":  {
-                                       "size":  112,
-                                       "hash":  "a987338ea936"
+                                       "size":  108,
+                                       "hash":  "794807fd77c9"
                                    },
                   "character/characterData.js":  {
                                                      "size":  12381,
@@ -2524,12 +2524,12 @@
                                                         "hash":  "3244708645ea"
                                                     },
                   "character/generate-skill.js":  {
-                                                      "size":  732,
-                                                      "hash":  "145b85cd9413"
+                                                      "size":  710,
+                                                      "hash":  "3f5bc3a17311"
                                                   },
                   "character/index.js":  {
-                                             "size":  1681,
-                                             "hash":  "975568851aa4"
+                                             "size":  1637,
+                                             "hash":  "d811fa10bf95"
                                          },
                   "character/packSync.js":  {
                                                 "size":  5077,
@@ -2544,28 +2544,28 @@
                                              "hash":  "322b6e74d529"
                                          },
                   "character/skills01.js":  {
-                                                "size":  157374,
-                                                "hash":  "ab24a09d5fcc"
+                                                "size":  152461,
+                                                "hash":  "2af4112f1783"
                                             },
                   "character/skills02.js":  {
-                                                "size":  151391,
-                                                "hash":  "6e510983ccc7"
+                                                "size":  146621,
+                                                "hash":  "b93e1b1c380b"
                                             },
                   "character/skills03.js":  {
-                                                "size":  121589,
-                                                "hash":  "dc598cdc8531"
+                                                "size":  117714,
+                                                "hash":  "02906b826307"
                                             },
                   "character/skills04.js":  {
-                                                "size":  134015,
-                                                "hash":  "c6ff86a4bcca"
+                                                "size":  129673,
+                                                "hash":  "1819e05cfd35"
                                             },
                   "character/skills05.js":  {
-                                                "size":  71851,
-                                                "hash":  "fc008348461c"
+                                                "size":  69896,
+                                                "hash":  "8f6d90d1fa77"
                                             },
                   "character/skills06.js":  {
-                                                "size":  199784,
-                                                "hash":  "79f71f0901b2"
+                                                "size":  194216,
+                                                "hash":  "51d76bad5602"
                                             },
                   "character/translate.js":  {
                                                  "size":  72193,
@@ -3072,8 +3072,8 @@
                                                         "hash":  "e725af3dff3d"
                                                     },
                   "info.json":  {
-                                    "size":  1072,
-                                    "hash":  "6942cfebbf1d"
+                                    "size":  1064,
+                                    "hash":  "6eca1779559b"
                                 },
                   "LICENSE":  {
                                   "size":  35147,
@@ -3084,36 +3084,36 @@
                                              "hash":  "d24ff49bc521"
                                          },
                   "main/basic.js":  {
-                                        "size":  675,
-                                        "hash":  "6bf5909720a4"
+                                        "size":  654,
+                                        "hash":  "21a4faf97aef"
                                     },
                   "main/config.js":  {
-                                         "size":  38928,
-                                         "hash":  "c4d83bd660fe"
+                                         "size":  38190,
+                                         "hash":  "8361d6a81bdb"
                                      },
                   "main/content.js":  {
-                                          "size":  1763,
-                                          "hash":  "4b2dcfcc0935"
+                                          "size":  1753,
+                                          "hash":  "92966a4a8f9b"
                                       },
                   "main/func/path.js":  {
-                                            "size":  13172,
-                                            "hash":  "92002027a96e"
+                                            "size":  12712,
+                                            "hash":  "4b8ac8bad8e2"
                                         },
                   "main/func/phaseControl.js":  {
-                                                    "size":  21789,
-                                                    "hash":  "1b3f13c155b8"
+                                                    "size":  21156,
+                                                    "hash":  "a44de6127a46"
                                                 },
                   "main/help.js":  {
-                                       "size":  95,
-                                       "hash":  "84a077fd1de5"
+                                       "size":  91,
+                                       "hash":  "435c503adfed"
                                    },
                   "main/main.js":  {
-                                       "size":  423,
-                                       "hash":  "3176cb8db297"
+                                       "size":  412,
+                                       "hash":  "8e04e2314152"
                                    },
                   "main/precontent.js":  {
-                                             "size":  10781,
-                                             "hash":  "c4b98d613471"
+                                             "size":  10469,
+                                             "hash":  "276a32f4e5ce"
                                          },
                   "main/prepare.js":  {
                                           "size":  109,
@@ -3136,8 +3136,8 @@
                                     "hash":  "8bd7fb51fe4b"
                                 },
                   "version.js":  {
-                                     "size":  30,
-                                     "hash":  "69a73ac41c76"
+                                     "size":  29,
+                                     "hash":  "0be4a9ab02c4"
                                  }
               }
 }
