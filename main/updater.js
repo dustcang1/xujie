@@ -16,6 +16,12 @@ const XU_SOURCE_GROUPS = {
 		nodes: XU_GITEE_REPO
 			? [
 					{
+						name: "Gitee API v5",
+						mode: "gitee-base64",
+						buildUrl: (encodedPath, ts) =>
+							`https://gitee.com/api/v5/repos/${XU_GITEE_REPO}/contents/${encodedPath}?ref=${XU_GITEE_BRANCH}&t=${ts}`,
+					},
+					{
 						name: "Gitee Raw",
 						buildUrl: (encodedPath, ts) =>
 							`https://gitee.com/${XU_GITEE_REPO}/raw/${XU_GITEE_BRANCH}/${encodedPath}?t=${ts}`,
@@ -177,12 +183,43 @@ async function validateResponseBytes(relPath, contentType, buf, expectedSize, ex
 	}
 }
 
+function base64ToArrayBuffer(b64) {
+	const clean = String(b64 || "").replace(/\s+/g, "");
+	const bin = atob(clean);
+	const len = bin.length;
+	const bytes = new Uint8Array(len);
+	for (let i = 0; i < len; i++) {
+		bytes[i] = bin.charCodeAt(i);
+	}
+	return bytes.buffer;
+}
+
+async function readNodeResponse(resp, node) {
+	if (node?.mode === "gitee-base64") {
+		const contentType = String(resp.headers?.get?.("content-type") || "").toLowerCase();
+		const text = await resp.text();
+		if (contentType.includes("text/html") || text.trimStart().toLowerCase().startsWith("<!doctype") || text.trimStart().toLowerCase().startsWith("<html")) {
+			throw new Error("返回内容为 HTML 错误页，非目标文件");
+		}
+		const payload = JSON.parse(text);
+		if (!payload || payload.encoding !== "base64" || typeof payload.content !== "string") {
+			throw new Error("Gitee API 返回内容无效（缺少 base64 数据）");
+		}
+		return { buf: base64ToArrayBuffer(payload.content), contentType: "" };
+	}
+	return {
+		buf: await resp.arrayBuffer(),
+		contentType: resp.headers?.get?.("content-type") || "",
+	};
+}
+
 async function fetchWithTimeout(url, timeoutMs = 15000) {
 	const controller = typeof AbortController === "function" ? new AbortController() : null;
 	const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 	try {
 		const resp = await fetch(url, {
 			cache: "no-store",
+			referrerPolicy: "no-referrer",
 			signal: controller ? controller.signal : undefined,
 		});
 		if (!resp.ok) {
@@ -205,8 +242,7 @@ async function fetchRemoteManifest(sourceId) {
 		const node = group.nodes[i];
 		try {
 			const resp = await fetchWithTimeout(node.buildUrl("manifest.json", ts), 12000);
-			const contentType = resp.headers?.get?.("content-type") || "";
-			const buf = await resp.arrayBuffer();
+			const { buf, contentType } = await readNodeResponse(resp, node);
 			await validateResponseBytes("manifest.json", contentType, buf, 0, "");
 			const data = JSON.parse(new TextDecoder("utf-8").decode(buf));
 			if (!data || typeof data !== "object" || !data.files) {
@@ -267,8 +303,7 @@ async function downloadFileBytes(sourceId, state, itemOrPath) {
 			for (let attempt = 0; attempt < maxTries; attempt++) {
 				try {
 					const resp = await fetchWithTimeout(node.buildUrl(encoded, Date.now()), 25000);
-					const contentType = resp.headers?.get?.("content-type") || "";
-					const buf = await resp.arrayBuffer();
+					const { buf, contentType } = await readNodeResponse(resp, node);
 					await validateResponseBytes(relPath, contentType, buf, expectedSize, expectedHash);
 					if (state) {
 						state.activeSourceId = sid;
