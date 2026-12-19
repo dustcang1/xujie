@@ -952,6 +952,7 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 					},
 					sourcex: player,
 					addCount: true,
+					complexTarget: true,
 					ai2(target) {
 						const player = get.player();
 						return get.damageEffect(player, _status.event.sourcex, _status.event.sourcex, "fire");
@@ -2403,6 +2404,7 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 					)
 					.set("logSkill", "xu_huzhu")
 					.set("complexSelect", true)
+					.set("complexTarget", true)
 					.set("filterTarget", function (card, player, target) {
 						if (target != _status.event.sourcex && !ui.selected.targets.includes(_status.event.sourcex)) {
 							return false;
@@ -2577,6 +2579,7 @@ event.result=await player.chooseTarget("请横置一名其他角色", function (
 							},
 							sourcex: player,
 							addCount: true,
+							complexTarget: true,
 							ai2(target) {
 								const player = get.player();
 								return get.effect(target, { name: "sha" }, player, player);

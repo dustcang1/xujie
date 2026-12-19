@@ -1804,6 +1804,7 @@ export default {
 	},
 	xu_liwang: {
 		audio: "ext:虚界/audio:2",
+		derivation: ["benghuai"],
 		enable: "chooseToUse",
 		usable: 1,
 		statedText(player) {

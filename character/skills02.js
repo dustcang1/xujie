@@ -4188,6 +4188,7 @@ break
 							2
 						)
 						.set("slots", slots)
+						.set("complexSelect", true)
 						.set("filterButton", button => {
 							const { link } = button;
 							const selected = ui.selected.buttons;

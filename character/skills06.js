@@ -2492,6 +2492,7 @@ export default {
 	},
 	xu_wancang: {
 		audio: "ext:虚界/audio:2",
+		derivation: ["xu_wancang_jijiu"],
 		mark: true,
 		marktext: "苍",
 		intro: {
@@ -4693,6 +4694,875 @@ export default {
 		},
 		ai: {
 			threaten: 1.2,
+		},
+	},
+	// 虚羊献容 - 废立
+	xu_feili: {
+		audio: "ext:虚界/audio:3",
+		locked: true,
+		forced: true,
+		forceDie: true,
+		derivation: ["xu_fenglao", "xu_fenglin"],
+		global: ["xu_feili_give", "xu_feili_club_tao"],
+		group: ["xu_feili_after", "xu_feili_healer_track"],
+		mark: true,
+		marktext: "废",
+		intro: {
+			name: "废立",
+			content(storage, player) {
+				const count = player.storage.xu_feili_dyingOutCount || 0;
+				const nextGain = (count + 1) % 2 === 1 ? "【凤牢】" : "【凤临】";
+				const parts = [`已脱离濒死：${count}次（下次获得${nextGain}）`];
+				const used = player.storage.xu_feili_usedDieSkills || [];
+				if (used.length) {
+					parts.push(`已发动死亡技：${used.map(s => get.translation(s)).join("、")}`);
+				}
+				const helper = get.info("xu_feili");
+				const healers = (player.storage.xu_fenglin_healers || [])
+					.map(id => helper.resolvePlayer(id))
+					.filter(Boolean);
+				if (healers.length) {
+					parts.push(`恢复过你体力的角色：${healers.map(p => get.translation(p)).join("、")}`);
+				}
+				const granted = player.storage.xu_fenglin_granted;
+				if (granted?.targetId && granted?.skill) {
+					const tgt = helper.resolvePlayer(granted.targetId);
+					if (tgt) {
+						parts.push(`〖凤临〗赋予：${get.translation(tgt)}－【${get.translation(granted.skill)}】`);
+					}
+				}
+				return parts.join("<br>");
+			},
+		},
+		resolvePlayer(idOrPlayer) {
+			if (!idOrPlayer) return null;
+			if (typeof idOrPlayer === "object" && idOrPlayer.playerid) return idOrPlayer;
+			const all = game.players.concat(game.dead || []);
+			return all.find(p => p && p.playerid === idOrPlayer) || null;
+		},
+		getPlainInfo(skill) {
+			const raw = lib.translate[skill + "_info"] || "";
+			if (!raw) return "";
+			const text = typeof get.plainText === "function" ? get.plainText(raw) : String(raw).replace(/<[^>]*>/g, "");
+			return text.replace(/\s+/g, "");
+		},
+		isSkillExcluded(skill) {
+			if (!skill || !lib.skill[skill]) return true;
+			if (skill === "xu_feili" || skill === "xu_fenglao" || skill === "xu_fenglin") return true;
+			if (skill.startsWith("xu_feili_") || skill.startsWith("xu_fenglao_") || skill.startsWith("xu_fenglin_")) return true;
+			if (!lib.translate[skill] || !lib.translate[skill + "_info"]) return true;
+			const info = lib.skill[skill];
+			if (info.charlotte || info.sub || info.nopop || info.zhuSkill) return true;
+			return false;
+		},
+		isUniqueMaxHandcard(player) {
+			if (!player || !player.isIn()) return false;
+			const myCount = player.countCards("h");
+			return !game.hasPlayer(cur => cur !== player && cur.countCards("h") >= myCount);
+		},
+		collectEntries(skill, depth = 0, out = [], seen = new Set()) {
+			if (!skill || depth > 2 || seen.has(skill)) return out;
+			seen.add(skill);
+			const info = lib.skill[skill];
+			if (!info) return out;
+			out.push([skill, info]);
+			if (Array.isArray(info.group)) {
+				for (const sub of info.group) {
+					if (typeof sub === "string") this.collectEntries(sub, depth + 1, out, seen);
+				}
+			} else if (typeof info.group === "string") {
+				this.collectEntries(info.group, depth + 1, out, seen);
+			}
+			if (info.subSkill && typeof info.subSkill === "object") {
+				for (const k of Object.keys(info.subSkill)) {
+					const fullName = `${skill}_${k}`;
+					if (lib.skill[fullName]) this.collectEntries(fullName, depth + 1, out, seen);
+				}
+			}
+			return out;
+		},
+		getAllPackSkills() {
+			const list = [];
+			const seen = new Set();
+			const addFromChar = ch => {
+				const skills = Array.isArray(ch) ? ch[3] : ch?.skills;
+				if (!Array.isArray(skills)) return;
+				for (const s of skills) {
+					if (typeof s === "string" && !seen.has(s)) {
+						seen.add(s);
+						list.push(s);
+					}
+				}
+			};
+			for (const packName in lib.characterPack) {
+				const pack = lib.characterPack[packName];
+				if (!pack || typeof pack !== "object") continue;
+				for (const cid in pack) {
+					addFromChar(pack[cid]);
+				}
+			}
+			for (const cid in lib.character) {
+				addFromChar(lib.character[cid]);
+			}
+			return list;
+		},
+		getSkillOwnerId(skill) {
+			if (!_status._xu_yangxianrong_ownerIdMap) {
+				const map = {};
+				const recordChar = (cid, ch) => {
+					const skills = Array.isArray(ch) ? ch[3] : ch?.skills;
+					if (!Array.isArray(skills)) return;
+					for (const s of skills) {
+						if (!map[s]) map[s] = cid;
+					}
+				};
+				for (const cid in lib.character) {
+					recordChar(cid, lib.character[cid]);
+				}
+				for (const packName in lib.characterPack) {
+					const pack = lib.characterPack[packName];
+					if (!pack || typeof pack !== "object") continue;
+					for (const cid in pack) {
+						recordChar(cid, pack[cid]);
+					}
+				}
+				_status._xu_yangxianrong_ownerIdMap = map;
+			}
+			return _status._xu_yangxianrong_ownerIdMap[skill] || "";
+		},
+		getSkillOwnerName(skill) {
+			const cid = this.getSkillOwnerId(skill);
+			return cid ? get.translation(cid) : "";
+		},
+		pickRandom(list, count, eventObj, keyPrefix) {
+			const arr = list.slice();
+			const n = Math.min(count, arr.length);
+			for (let i = 0; i < n; i++) {
+				const rnd = typeof eventObj?.getRand === "function" ? eventObj.getRand(`${keyPrefix}_${i}`) : Math.random();
+				const j = i + Math.floor(rnd * (arr.length - i));
+				const tmp = arr[i];
+				arr[i] = arr[j];
+				arr[j] = tmp;
+			}
+			return arr.slice(0, n);
+		},
+		getCulpritFromDying(trigger) {
+			if (trigger?.source && get.itemtype(trigger.source) === "player") return trigger.source;
+			const reason = trigger?.reason;
+			if (!reason) return null;
+			if (reason.source && get.itemtype(reason.source) === "player") return reason.source;
+			if (reason.name === "loseHp" && typeof reason.getParent === "function") {
+				let cur = reason.getParent();
+				let guard = 0;
+				while (cur && guard++ < 8) {
+					if (cur.player && get.itemtype(cur.player) === "player" && cur.name && !cur.name.startsWith("phase")) {
+						return cur.player;
+					}
+					cur = cur.getParent?.();
+				}
+			}
+			return null;
+		},
+		getMatchedTriggers(trigField, targets) {
+			if (!trigField) return [];
+			const list = Array.isArray(trigField) ? trigField : [trigField];
+			return list.filter(t => targets.includes(t));
+		},
+		getDieSkillCandidates(player, mockDie) {
+			const dieTriggers = ["die", "dieBegin", "dieBefore", "dieAfter"];
+			const primary = [];
+			const fallback = [];
+			const skills = this.getAllPackSkills();
+			for (const skill of skills) {
+				if (this.isSkillExcluded(skill)) continue;
+				const plain = this.getPlainInfo(skill);
+				if (!plain.includes("当你死亡时")) continue;
+				const entries = this.collectEntries(skill);
+				const validEntries = [];
+				let needsSource = plain.includes("杀死你的角色");
+				for (const [entryName, entryInfo] of entries) {
+					if (!entryInfo || typeof entryInfo.content !== "function" && !Array.isArray(entryInfo.content)) continue;
+					const matched = this.getMatchedTriggers(entryInfo.trigger?.player, dieTriggers);
+					if (!matched.length) continue;
+					const trigName = matched[0];
+					const testEvt = Object.assign(Object.create(mockDie), { triggername: trigName });
+					let ok = true;
+					if (typeof entryInfo.filter === "function") {
+						try {
+							ok = Boolean(entryInfo.filter(testEvt, player, trigName));
+						} catch {
+							ok = false;
+						}
+					}
+					if (ok) {
+						validEntries.push({ entryName, entryInfo, triggername: trigName });
+					}
+				}
+				if (!validEntries.length) continue;
+				const item = { skill, entries: validEntries };
+				if (!mockDie.source && needsSource) {
+					fallback.push(item);
+				} else {
+					primary.push(item);
+				}
+			}
+			return primary.length ? primary : fallback;
+		},
+		getDamageEndSkills(player) {
+			const result = [];
+			const skills = this.getAllPackSkills();
+			for (const skill of skills) {
+				if (this.isSkillExcluded(skill)) continue;
+				if (player.hasSkill(skill, null, null, false)) continue;
+				const plain = this.getPlainInfo(skill);
+				if (!plain.includes("当你受到伤害后")) continue;
+				const entries = this.collectEntries(skill);
+				const hasDamageEnd = entries.some(([, info]) => {
+					const matched = this.getMatchedTriggers(info?.trigger?.player, ["damageEnd"]);
+					return matched.length > 0;
+				});
+				if (!hasDamageEnd) continue;
+				result.push(skill);
+			}
+			return result;
+		},
+		getPhaseUseOnceSkills(healers) {
+			const result = [];
+			const skills = this.getAllPackSkills();
+			for (const skill of skills) {
+				if (this.isSkillExcluded(skill)) continue;
+				const plain = this.getPlainInfo(skill);
+				if (!plain.includes("出牌阶段限一次")) continue;
+				const entries = this.collectEntries(skill);
+				const hasPhaseUse = entries.some(([, info]) => {
+					if (!info?.enable) return false;
+					if (info.enable === "phaseUse") return true;
+					return Array.isArray(info.enable) && info.enable.includes("phaseUse");
+				});
+				if (!hasPhaseUse) continue;
+				if (healers.length && !healers.some(h => h && !h.hasSkill(skill, null, null, false))) continue;
+				result.push(skill);
+			}
+			return result;
+		},
+		scoreDamageEndSkill(skill) {
+			const info = lib.skill[skill] || {};
+			const plain = this.getPlainInfo(skill);
+			let score = 0;
+			if (info.ai?.maixie || info.ai?.maixie_hp) score += 4;
+			if (plain.includes("摸")) score += 3;
+			if (plain.includes("获得")) score += 2;
+			if (plain.includes("回复")) score += 3;
+			if (plain.includes("造成") && plain.includes("伤害")) score += 2;
+			if (plain.includes("弃置") && plain.includes("你的")) score -= 2;
+			if (plain.includes("失去") && plain.includes("体力")) score -= 3;
+			if (info.locked || info.forced) score += 0.5;
+			return score;
+		},
+		scorePhaseUseSkill(skill) {
+			const info = lib.skill[skill] || {};
+			const plain = this.getPlainInfo(skill);
+			let score = typeof info.ai?.order === "number" ? info.ai.order * 0.2 : 1;
+			if (plain.includes("摸")) score += 3;
+			if (plain.includes("伤害")) score += 3;
+			if (plain.includes("回复")) score += 3;
+			if (plain.includes("获得")) score += 2;
+			if (plain.includes("翻面")) score += 2;
+			if (plain.includes("弃置")) score += 1.5;
+			if (plain.includes("失去") && plain.includes("体力")) score -= 1;
+			return score;
+		},
+		// 参考赵襄（refuhan / xu_fuhan）选技能样式：grid 布局 + 武将牌 + tdnodes 技能按钮 + 技能描述
+		createZhaoxiangSkillContent(title, pool) {
+			return [
+				[[title], "addNewRow"],
+				[
+					dialog => {
+						const ev = get.event();
+						const items = ev.zxItems || [];
+						const column = Math.max(1, Math.min(items.length, 5));
+						if (column >= 4) {
+							dialog.css({
+								width: "100%",
+								left: 0,
+							});
+						}
+						const contentx = ui.create.div(".content", dialog.content);
+						contentx.css({
+							position: "relative",
+							display: "grid",
+							gridTemplateColumns: `repeat(${column}, minmax(0, 1fr))`,
+							gap: "10px",
+							width: "100%",
+							maxWidth: "100%",
+							margin: "auto",
+							padding: "6px 12px 10px",
+							boxSizing: "border-box",
+							alignItems: "start",
+						});
+						for (const item of items) {
+							const div = ui.create.div(".buttons", contentx);
+							div.css({
+								position: "relative",
+								display: "flex",
+								flexDirection: "column",
+								alignItems: "center",
+								boxSizing: "border-box",
+								gap: "6px",
+								width: "100%",
+								minWidth: "0",
+							});
+							if (item.ownerId && !get.character(item.ownerId)?.isNull) {
+								const charBtn = ui.create.button(item.ownerId, "character", div);
+								charBtn.style.setProperty("opacity", "1", "important");
+								charBtn.style.setProperty("position", "relative");
+								charBtn.style.setProperty("margin", "0", "important");
+							}
+							const skillBtns = ui.create.buttons([[item.skill, get.translation(item.skill)]], "tdnodes", div);
+							for (const b of skillBtns) {
+								b.style.setProperty("position", "relative");
+								b.style.setProperty("margin", "0");
+							}
+							dialog.buttons = dialog.buttons.concat(skillBtns);
+							const descDiv = ui.create.div(div);
+							descDiv.innerHTML = item.desc || "";
+							descDiv.css({
+								position: "static",
+								boxSizing: "border-box",
+								width: "100%",
+								fontSize: "12px",
+								lineHeight: "1.45",
+								textAlign: "left",
+								padding: "4px 6px",
+								wordBreak: "break-word",
+								opacity: "0.92",
+							});
+						}
+					},
+					"handle",
+				],
+			];
+		},
+		buildZhaoxiangItems(pool) {
+			return pool.map(skill => ({
+				skill,
+				ownerId: this.getSkillOwnerId(skill),
+				desc: get.translation(skill + "_info") || "",
+			}));
+		},
+		async executeDieSkill(player, item, mockDie) {
+			const { skill, entries } = item;
+			player.popup(skill);
+			game.log(player, "因", "#g〖废立〗", "随机选中了", "#g〖" + get.translation(skill) + "〗");
+			for (const { entryName, entryInfo, triggername } of entries) {
+				const trigEvt = Object.assign(Object.create(mockDie), { triggername });
+				try {
+					let costResult = null;
+					if (entryInfo.cost) {
+						const costEvt = game.createEvent(entryName + "_cost", false, get.event());
+						costEvt.player = player;
+						costEvt._trigger = trigEvt;
+						costEvt.triggername = triggername;
+						costEvt.skill = entryName;
+						costEvt.forceDie = true;
+						costEvt.setContent(entryInfo.cost);
+						await costEvt;
+						if (!costEvt.result?.bool) continue;
+						costResult = costEvt.result;
+					} else if (!entryInfo.forced && !entryInfo.direct) {
+						const res = await player
+							.chooseBool(`是否发动【${get.translation(skill)}】？`, get.translation(skill + "_info") || "")
+							.set("ai", () => true)
+							.forResult();
+						if (!res?.bool) continue;
+					}
+					const subEvt = game.createEvent(entryName, true, get.event());
+					subEvt.player = player;
+					subEvt._trigger = trigEvt;
+					subEvt.triggername = triggername;
+					subEvt.skill = entryName;
+					subEvt.forceDie = true;
+					if (costResult) {
+						if (costResult.cost_data !== undefined) subEvt.cost_data = costResult.cost_data;
+						if (costResult.targets) subEvt.targets = costResult.targets;
+						if (costResult.cards) subEvt.cards = costResult.cards;
+					}
+					subEvt.setContent(entryInfo.content);
+					await subEvt;
+				} catch (err) {
+					console.error("[xu_feili] 执行随机死亡技出错:", skill, entryName, err);
+				}
+			}
+		},
+		async activateFenglao(player, eventObj) {
+			const helper = get.info("xu_feili");
+			const culprit = helper.resolvePlayer(player.storage.xu_feili_lastCulprit);
+			if (!culprit || !culprit.isIn()) {
+				player.storage.xu_fenglao_culprit = null;
+				delete player.storage.xu_fenglao_granted;
+				player.syncStorage("xu_fenglao_culprit");
+				player.syncStorage("xu_fenglao_granted");
+				player.markSkill("xu_fenglao");
+				game.log(player, "的", "#g〖凤牢〗", "：上次令其进入濒死状态的角色不存在或已阵亡，不触发选技与回合开始伤害");
+				return;
+			}
+			player.storage.xu_fenglao_culprit = culprit.playerid;
+			player.syncStorage("xu_fenglao_culprit");
+			const pool = helper.getDamageEndSkills(player);
+			if (pool.length) {
+				const picked = helper.pickRandom(pool, 3, eventObj, "xu_fenglao_pick");
+				const zxItems = helper.buildZhaoxiangItems(picked);
+				const contentArr = helper.createZhaoxiangSkillContent(
+					`〖凤牢〗：请为${get.translation(player)}选择一个“当你受到伤害后”的技能`,
+					picked
+				);
+				const res = await culprit
+					.chooseButton(contentArr, 1, true)
+					.set("zxItems", zxItems)
+					.set("targetPlayer", player)
+					.set("ai", button => {
+						const s = button?.link;
+						if (!s) return 0;
+						const tgt = get.event().targetPlayer;
+						const me = get.player();
+						const att = tgt ? get.attitude(me, tgt) : -1;
+						const raw = get.info("xu_feili").scoreDamageEndSkill(s);
+						return att > 0 ? raw : -raw;
+					})
+					.forResult();
+				const chosen = res?.links?.[0] && picked.includes(res.links[0]) ? res.links[0] : picked[0];
+				if (chosen && !player.hasSkill(chosen, null, null, false)) {
+					player.storage.xu_fenglao_granted = chosen;
+					player.syncStorage("xu_fenglao_granted");
+					await player.addSkills(chosen);
+					game.log(culprit, "令", player, "因", "#g〖凤牢〗", "获得了", "#g〖" + get.translation(chosen) + "〗");
+				}
+			}
+			player.markSkill("xu_fenglao");
+		},
+		async activateFenglin(player, eventObj) {
+			const helper = get.info("xu_feili");
+			// 每次获得〖凤临〗时，先移除上次因〖凤临〗赋予的技能
+			const prev = player.storage.xu_fenglin_granted;
+			if (prev && prev.targetId && prev.skill && prev.ownedByFenglin) {
+				const prevTarget = helper.resolvePlayer(prev.targetId);
+				if (prevTarget && prevTarget.isAlive?.() && prevTarget.hasSkill(prev.skill, null, null, false)) {
+					await prevTarget.removeSkills(prev.skill);
+					game.log(prevTarget, "因", player, "再次获得", "#g〖凤临〗", "失去了", "#g〖" + get.translation(prev.skill) + "〗");
+				}
+			}
+			delete player.storage.xu_fenglin_granted;
+			player.syncStorage("xu_fenglin_granted");
+			player.markSkill("xu_fenglin");
+
+			const healers = (player.storage.xu_fenglin_healers || [])
+				.map(id => helper.resolvePlayer(id))
+				.filter(p => p && p.isIn());
+			if (!healers.length) return;
+			const pool = helper.getPhaseUseOnceSkills(healers);
+			if (!pool.length) return;
+			const picked = helper.pickRandom(pool, 3, eventObj, "xu_fenglin_pick");
+			const zxItems = helper.buildZhaoxiangItems(picked);
+			const contentArr = helper.createZhaoxiangSkillContent(
+				"〖凤临〗：你可以选择一个“出牌阶段限一次”的技能令一名恢复过你体力的角色获得",
+				picked
+			);
+			const res = await player
+				.chooseButton(contentArr, 1, false)
+				.set("zxItems", zxItems)
+				.set("healers", healers)
+				.set("ai", button => {
+					const s = button?.link;
+					if (!s) return 0;
+					const ev = get.event();
+					const me = get.player();
+					const hs = ev.healers || [];
+					const hasFriend = hs.some(h => get.attitude(me, h) > 0);
+					if (!hasFriend) return -1;
+					return get.info("xu_feili").scorePhaseUseSkill(s);
+				})
+				.forResult();
+			const chosen = res?.bool && res.links?.[0];
+			if (!chosen || !picked.includes(chosen)) return;
+			const validHealers = healers.filter(h => !h.hasSkill(chosen, null, null, false));
+			if (!validHealers.length) return;
+			const tgtRes = await player
+				.chooseTarget(`〖凤临〗：选择一名恢复过你体力的角色获得【${get.translation(chosen)}】`, (card, p, target) => {
+					const allowed = get.event().allowedHealers || [];
+					return allowed.includes(target);
+				})
+				.set("allowedHealers", validHealers)
+				.set("ai", target => {
+					const me = get.player();
+					const att = get.attitude(me, target);
+					if (att <= 0) return att;
+					const hpFactor = target.hp <= 1 ? 0.85 : 1 + Math.min(target.hp, 4) * 0.15;
+					return att * hpFactor;
+				})
+				.forResult();
+			if (!tgtRes?.bool || !tgtRes.targets?.length) return;
+			const target = tgtRes.targets[0];
+			await target.addSkills(chosen);
+			player.storage.xu_fenglin_granted = {
+				targetId: target.playerid,
+				skill: chosen,
+				ownedByFenglin: true,
+			};
+			player.syncStorage("xu_fenglin_granted");
+			player.markSkill("xu_fenglin");
+			player.markSkill("xu_feili");
+			game.log(player, "发动了", "#g〖凤临〗", "，令", target, "获得了", "#g〖" + get.translation(chosen) + "〗");
+		},
+		trigger: {
+			player: "dying",
+		},
+		async content(event, trigger, player) {
+			const helper = get.info("xu_feili");
+			const culprit = helper.getCulpritFromDying(trigger);
+			player.storage.xu_feili_lastCulprit = culprit ? culprit.playerid : null;
+			player.syncStorage("xu_feili_lastCulprit");
+
+			// 随机发动一个未发动过的“当你死亡时”的技能（用纯对象模拟 die 事件，避免未设 content 的 GameEvent 被引擎调度）
+			const mockDie = {
+				name: "die",
+				player,
+				source: culprit || undefined,
+				reason: trigger.reason,
+				excludeMark: [],
+				triggername: "die",
+				forceDie: true,
+				getParent(name, ...args) {
+					if (!name) return trigger || null;
+					if (name === "die") return mockDie;
+					return trigger?.getParent?.(name, ...args) || null;
+				},
+			};
+
+			const allCandidates = helper.getDieSkillCandidates(player, mockDie);
+			if (allCandidates.length) {
+				if (!Array.isArray(player.storage.xu_feili_usedDieSkills)) {
+					player.storage.xu_feili_usedDieSkills = [];
+				}
+				let unused = allCandidates.filter(item => !player.storage.xu_feili_usedDieSkills.includes(item.skill));
+				if (!unused.length) {
+					player.storage.xu_feili_usedDieSkills = [];
+					unused = allCandidates;
+					game.log(player, "的", "#g〖废立〗", "已遍历所有可执行死亡技，重置技能池");
+				}
+				const chosenItem = helper.pickRandom(unused, 1, event, "xu_feili_die")[0];
+				if (chosenItem) {
+					player.storage.xu_feili_usedDieSkills.add(chosenItem.skill);
+					player.syncStorage("xu_feili_usedDieSkills");
+					player.markSkill("xu_feili");
+					await helper.executeDieSkill(player, chosenItem, mockDie);
+				}
+			}
+
+			// 开启本次濒死结算期间其他角色可将♣牌当作【桃】对羊献容使用
+			player.storage.xu_feili_clubPeachActive = true;
+			player.syncStorage("xu_feili_clubPeachActive");
+		},
+		ai: {
+			threaten: 1.5,
+			effect: {
+				target_use(card, player, target, current) {
+					if (!target || !player || player === target) return;
+					if (get.name(card) !== "tao") return;
+					if (target.hp > 0 || !target.storage?.xu_feili_clubPeachActive) return;
+					if (get.attitude(player, target) <= 0) return;
+					if (current > 0) return;
+					// 原生 tao.ai.result.target_use 只统计真【桃】，此处补计 ♣ 牌（含装备区，去重）
+					const countSaves = p => {
+						const seen = new Set();
+						for (const c of p.getCards("hs")) {
+							if (get.name(c) === "tao" && lib.filter.cardEnabled(c, target, "forceEnable")) seen.add(c);
+						}
+						for (const c of p.getCards("hes")) {
+							if (get.suit(c, p) === "club") seen.add(c);
+						}
+						return seen.size;
+					};
+					if (countSaves(player) + target.hp > 0) return [0, 2];
+					const teamSaves = game.countPlayer(cur => {
+						if (cur === target) return 0;
+						if (get.attitude(cur, target) > 0) return countSaves(cur);
+						return 0;
+					});
+					if (teamSaves + target.hp > 0) return [0, 2];
+				},
+			},
+		},
+	},
+	xu_feili_after: {
+		forced: true,
+		popup: false,
+		forceDie: true,
+		trigger: {
+			player: "dyingAfter",
+		},
+		async content(event, trigger, player) {
+			player.storage.xu_feili_clubPeachActive = false;
+			player.syncStorage("xu_feili_clubPeachActive");
+			if (!player.isAlive() || player.hp <= 0) return;
+
+			const helper = get.info("xu_feili");
+			const nextCount = (player.storage.xu_feili_dyingOutCount || 0) + 1;
+			player.storage.xu_feili_dyingOutCount = nextCount;
+			player.syncStorage("xu_feili_dyingOutCount");
+			player.markSkill("xu_feili");
+
+			if (nextCount % 2 === 1) {
+				game.log(player, "第", nextCount, "次脱离濒死状态，获得", "#g〖凤牢〗");
+				if (player.hasSkill("xu_fenglin", null, null, false)) {
+					await player.removeSkills("xu_fenglin");
+				}
+				if (player.hasSkill("xu_fenglao", null, null, false)) {
+					await player.removeSkills("xu_fenglao");
+				}
+				player._xu_skip_fenglao_init = true;
+				await player.addSkills("xu_fenglao");
+				delete player._xu_skip_fenglao_init;
+				await helper.activateFenglao(player, event);
+			} else {
+				game.log(player, "第", nextCount, "次脱离濒死状态，获得", "#g〖凤临〗");
+				if (player.hasSkill("xu_fenglao", null, null, false)) {
+					await player.removeSkills("xu_fenglao");
+				}
+				if (player.hasSkill("xu_fenglin", null, null, false)) {
+					await player.removeSkills("xu_fenglin");
+				}
+				player._xu_skip_fenglin_init = true;
+				await player.addSkills("xu_fenglin");
+				delete player._xu_skip_fenglin_init;
+				await helper.activateFenglin(player, event);
+			}
+		},
+	},
+	xu_feili_healer_track: {
+		forced: true,
+		popup: false,
+		silent: true,
+		trigger: {
+			player: "recoverAfter",
+		},
+		filter(event) {
+			return Boolean(event.source && get.itemtype(event.source) === "player");
+		},
+		async content(event, trigger, player) {
+			if (!Array.isArray(player.storage.xu_fenglin_healers)) {
+				player.storage.xu_fenglin_healers = [];
+			}
+			const id = trigger.source.playerid;
+			if (id && !player.storage.xu_fenglin_healers.includes(id)) {
+				player.storage.xu_fenglin_healers.push(id);
+				player.syncStorage("xu_fenglin_healers");
+				player.markSkill("xu_feili");
+			}
+		},
+	},
+	xu_feili_give: {
+		audio: "xu_feili",
+		enable: "phaseUse",
+		usable: 1,
+		filter(event, player) {
+			if (!get.info("xu_feili").isUniqueMaxHandcard(player)) return false;
+			return game.hasPlayer(cur => cur !== player && cur.hasSkill("xu_feili") && cur.hp > 0);
+		},
+		filterTarget(card, player, target) {
+			return target !== player && target.hasSkill("xu_feili") && target.hp > 0;
+		},
+		async content(event, trigger, player) {
+			const target = event.target;
+			target.storage.xu_feili_lastCulprit = player.playerid;
+			target.syncStorage("xu_feili_lastCulprit");
+			// 调整体力值为0，不视为受到伤害或失去体力，保留护甲
+			game.broadcastAll(t => {
+				t.hp = 0;
+				t.update();
+			}, target);
+			game.log(player, "发动了", "#g〖废立〗", "，将", target, "的体力值调整为0");
+			await target.dying({ source: player, name: "xu_feili_give" });
+		},
+		ai: {
+			order: 8.5,
+			result: {
+				target(player, target) {
+					if (get.attitude(player, target) >= 0) return -10;
+					let base = -Math.max(2, target.hp * 2);
+					// 若目标阵营持有较多【桃】或♣牌，且其体力较低，慎防白送死亡技+〖凤牢〗/〖凤临〗
+					const allySaves = game.countPlayer(cur => {
+						if (cur === target || get.attitude(cur, target) <= 0) return 0;
+						const seen = new Set();
+						for (const c of cur.getCards("hs")) {
+							if (get.name(c) === "tao") seen.add(c);
+						}
+						for (const c of cur.getCards("hes")) {
+							if (get.suit(c, cur) === "club") seen.add(c);
+						}
+						return seen.size;
+					});
+					if (target.hp <= 2 && allySaves >= 2) base *= 0.55;
+					if (!target.hasSkill("xu_fenglao")) base *= 1.15;
+					return base;
+				},
+			},
+		},
+	},
+	xu_feili_club_tao: {
+		audio: "xu_feili",
+		enable: "chooseToUse",
+		position: "hes",
+		filter(event, player) {
+			if (event.type !== "dying" || !event.dying) return false;
+			const dying = event.dying;
+			if (dying === player || !dying.hasSkill("xu_feili")) return false;
+			if (!dying.storage?.xu_feili_clubPeachActive) return false;
+			return player.hasCard(card => get.suit(card, player) === "club", "hes");
+		},
+		filterCard(card, player) {
+			return get.suit(card, player) === "club";
+		},
+		viewAs: { name: "tao" },
+		viewAsFilter(player) {
+			const event = _status.event;
+			if (!event || event.type !== "dying" || !event.dying) return false;
+			const dying = event.dying;
+			if (dying === player || !dying.hasSkill("xu_feili")) return false;
+			if (!dying.storage?.xu_feili_clubPeachActive) return false;
+			return player.hasCard(card => get.suit(card, player) === "club", "hes");
+		},
+		prompt: "你可以将一张♣牌当作【桃】对濒死的羊献容使用",
+		check(card) {
+			const me = get.player();
+			const dying = _status.event?.dying;
+			if (!dying || get.attitude(me, dying) <= 0) return 0;
+			const posPenalty = get.position(card) === "e" ? 1.5 : 0;
+			return 15 - get.value(card, me) - posPenalty;
+		},
+		ai: {
+			save: true,
+			skillTagFilter(player, tag, arg) {
+				if (tag !== "save") return false;
+				const dying = arg;
+				if (!dying || dying === player || !dying.hasSkill?.("xu_feili")) return false;
+				if (!dying.storage?.xu_feili_clubPeachActive) return false;
+				return player.hasCard(card => get.suit(card, player) === "club", "hes");
+			},
+			basic: {
+				order: 5,
+			},
+			result: {
+				target() {
+					return 2;
+				},
+			},
+		},
+	},
+	xu_fenglao: {
+		audio: "ext:虚界/audio:3",
+		locked: true,
+		group: ["xu_fenglao_damage"],
+		mark: true,
+		marktext: "牢",
+		intro: {
+			name: "凤牢",
+			content(storage, player) {
+				const helper = get.info("xu_feili");
+				const culprit = helper.resolvePlayer(player.storage.xu_fenglao_culprit);
+				const parts = [];
+				if (culprit && culprit.isIn()) {
+					parts.push(`来源角色：${get.translation(culprit)}（每回合开始时受其1点伤害）`);
+				} else {
+					parts.push("来源角色：无或已阵亡（回合开始伤害已停止）");
+				}
+				const granted = player.storage.xu_fenglao_granted;
+				if (granted) {
+					parts.push(`获得技能：【${get.translation(granted)}】`);
+				}
+				return parts.join("<br>");
+			},
+		},
+		init(player) {
+			if (player.name === "xu_yangxianrong" || player.name1 === "xu_yangxianrong" || player.name2 === "xu_yangxianrong") {
+				player.changeSkin({ characterName: "xu_yangxianrong" }, "xu_yangxianrong_2");
+			}
+			if (player._xu_skip_fenglao_init) return;
+			const next = game.createEvent("xu_fenglao_init", false);
+			next.player = player;
+			next.setContent(async event => {
+				await get.info("xu_feili").activateFenglao(event.player, event);
+			});
+		},
+		onremove(player) {
+			if (player.name === "xu_yangxianrong" || player.name1 === "xu_yangxianrong" || player.name2 === "xu_yangxianrong") {
+				player.changeSkin({ characterName: "xu_yangxianrong" }, "xu_yangxianrong_1");
+			}
+			const granted = player.storage.xu_fenglao_granted;
+			if (granted && player.hasSkill(granted, null, null, false)) {
+				player.removeSkill(granted);
+			}
+			delete player.storage.xu_fenglao_granted;
+			delete player.storage.xu_fenglao_culprit;
+			player.syncStorage("xu_fenglao_granted");
+			player.syncStorage("xu_fenglao_culprit");
+			player.unmarkSkill("xu_fenglao");
+		},
+		mod: {
+			playerEnabled(card, player, target) {
+				if (target !== player) return false;
+				const info = get.info(card);
+				if (info && info.selectTarget === -1 && info.type === "trick" && !info.notarget) {
+					return true;
+				}
+			},
+		},
+	},
+	xu_fenglao_damage: {
+		audio: "xu_fenglao",
+		locked: true,
+		forced: true,
+		trigger: {
+			global: "phaseBegin",
+		},
+		filter(event, player) {
+			const culprit = get.info("xu_feili").resolvePlayer(player.storage.xu_fenglao_culprit);
+			return Boolean(culprit && culprit.isIn());
+		},
+		async content(event, trigger, player) {
+			const culprit = get.info("xu_feili").resolvePlayer(player.storage.xu_fenglao_culprit);
+			if (!culprit || !culprit.isIn()) return;
+			await player.damage(1, culprit);
+		},
+	},
+	xu_fenglin: {
+		audio: "ext:虚界/audio:3",
+		mark: true,
+		marktext: "临",
+		intro: {
+			name: "凤临",
+			content(storage, player) {
+				const helper = get.info("xu_feili");
+				const granted = player.storage.xu_fenglin_granted;
+				if (granted?.targetId && granted?.skill) {
+					const tgt = helper.resolvePlayer(granted.targetId);
+					if (tgt) {
+						return `已赋予：${get.translation(tgt)}－【${get.translation(granted.skill)}】`;
+					}
+				}
+				return "当前无已赋予的技能";
+			},
+		},
+		init(player) {
+			if (player._xu_skip_fenglin_init) return;
+			const next = game.createEvent("xu_fenglin_init", false);
+			next.player = player;
+			next.setContent(async event => {
+				await get.info("xu_feili").activateFenglin(event.player, event);
+			});
+		},
+		onremove(player) {
+			// 注意：失去〖凤临〗时，已赋予他人的技能不会失去，仅在下次获得〖凤临〗时移除
+			player.unmarkSkill("xu_fenglin");
 		},
 	},
 };

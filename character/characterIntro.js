@@ -80,6 +80,7 @@ let block = {
 	xu_pangtong: "设计：訾灵",
 	xu_yan_caocao: "设计：鹡鸰",
 	xu_weihuacun: "设计：木铎",
+	xu_yangxianrong: "设计：木铎",
 
 };
 export const characterIntro = block;

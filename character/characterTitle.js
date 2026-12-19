@@ -92,5 +92,6 @@ let block = {
 	xu_pangtong: "凤智舛途",
 	xu_yan_caocao: "对食论雄",
 	xu_weihuacun: "化境登仙",
+	xu_yangxianrong: "荣辱由时",
 };
 export const characterTitle = block;

@@ -719,6 +719,16 @@ const block = {
 		skills: ["xu_dengzhai", "xu_rujing", "xu_cunshen", "xu_chuanqing"],
 		names: "魏|华存",
 	},
+	xu_yangxianrong: {
+		sex: "female",
+		group: "xu_xijin",
+		hp: 3,
+		maxHp: 3,
+		hujia: 0,
+		skills: ["xu_feili"],
+		names: "羊|献容",
+		img: "extension/虚界/image/character/xu_yangxianrong_1.jpg",
+	},
 };
 
 export const characterData = block;
