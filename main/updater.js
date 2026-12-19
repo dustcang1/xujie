@@ -440,14 +440,28 @@ function createUpdaterModal() {
 	overlay.appendChild(box);
 	document.body.appendChild(overlay);
 
+	const openedAt = Date.now();
 	let busy = false;
+	const isGhostClick = () => Date.now() - openedAt < 550;
 	const close = () => {
 		if (busy) return;
 		overlay.remove();
 	};
-	overlay.addEventListener("click", close);
+	overlay.addEventListener("touchstart", e => e.stopPropagation(), { passive: true });
+	overlay.addEventListener("touchmove", e => e.stopPropagation(), { passive: true });
+	overlay.addEventListener("touchend", e => e.stopPropagation(), { passive: true });
+	overlay.addEventListener("click", e => {
+		if (e.target !== overlay || isGhostClick()) return;
+		close();
+	});
 	const closeBtn = header.querySelector(".xu-upd-close");
-	if (closeBtn) closeBtn.addEventListener("click", close);
+	if (closeBtn) {
+		closeBtn.addEventListener("click", e => {
+			e.stopPropagation();
+			if (isGhostClick()) return;
+			close();
+		});
+	}
 
 	return {
 		overlay,
@@ -455,6 +469,7 @@ function createUpdaterModal() {
 		body,
 		footer,
 		close,
+		isGhostClick,
 		isBusy: () => busy,
 		setBusy(v) {
 			busy = Boolean(v);
@@ -495,7 +510,7 @@ export async function openXuHotUpdater() {
 						: "background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);color:#aaa;",
 			].join(";");
 			tab.addEventListener("click", () => {
-				if (modal.isBusy() || currentSource === group.id) return;
+				if (modal.isBusy() || modal.isGhostClick() || currentSource === group.id) return;
 				currentSource = group.id;
 				if (group.enabled !== false) saveSourceId(currentSource);
 				renderSourceTabs();
@@ -510,7 +525,10 @@ export async function openXuHotUpdater() {
 		const group = XU_SOURCE_GROUPS[currentSource];
 		modal.footer.innerHTML = "";
 		const cancelBtn = makeBtn("关闭", "ghost");
-		cancelBtn.addEventListener("click", modal.close);
+		cancelBtn.addEventListener("click", () => {
+			if (modal.isGhostClick()) return;
+			modal.close();
+		});
 		modal.footer.appendChild(cancelBtn);
 
 		if (!group || group.enabled === false) {
