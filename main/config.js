@@ -428,6 +428,74 @@ function createXuCreditsCard() {
 	return card;
 }
 
+const XU_ONLY_PACK_IDS = ["虚界", "xu_sihaiguobian"];
+
+function getOtherExtCharacterNames() {
+	const names = new Set();
+	for (const packName of Object.keys(lib.characterPack || {})) {
+		if (packName.startsWith("mode_extension_")) {
+			const extName = packName.slice("mode_extension_".length);
+			if (extName && extName !== "虚界") names.add(extName);
+		}
+	}
+	return Array.from(names);
+}
+
+export function applyXuOnlyThisPack(enable, askReload = false) {
+	if (enable) {
+		// 仅在尚未保存备份时记录原始将池，防止重复开启覆盖原备份
+		if (!lib.config.extension_虚界_onlyThisPackBackup) {
+			const extCharEnable = {};
+			for (const extName of getOtherExtCharacterNames()) {
+				const key = `extension_${extName}_characters_enable`;
+				extCharEnable[extName] = lib.config[key] === undefined ? true : Boolean(lib.config[key]);
+			}
+			const backup = {
+				characters: Array.isArray(lib.config.characters) ? lib.config.characters.slice() : [],
+				extCharEnable,
+			};
+			game.saveExtensionConfig("虚界", "onlyThisPackBackup", backup);
+		}
+		lib.config.characters = XU_ONLY_PACK_IDS.slice();
+		game.saveConfig("characters", lib.config.characters);
+		game.saveExtensionConfig("虚界", "characters_enable", true);
+		for (const extName of getOtherExtCharacterNames()) {
+			game.saveExtensionConfig(extName, "characters_enable", false);
+		}
+		game.saveExtensionConfig("虚界", "onlyThisPack", true);
+	} else {
+		const backup = lib.config.extension_虚界_onlyThisPackBackup;
+		if (backup && Array.isArray(backup.characters) && backup.characters.length) {
+			lib.config.characters = backup.characters.slice();
+		} else {
+			const cur = Array.isArray(lib.config.characters) ? lib.config.characters.slice() : [];
+			if (!cur.includes("standard")) cur.unshift("standard");
+			lib.config.characters = cur;
+		}
+		game.saveConfig("characters", lib.config.characters);
+		if (backup && backup.extCharEnable && typeof backup.extCharEnable === "object") {
+			for (const [extName, origVal] of Object.entries(backup.extCharEnable)) {
+				game.saveExtensionConfig(extName, "characters_enable", Boolean(origVal));
+			}
+		}
+		game.saveExtensionConfig("虚界", "onlyThisPackBackup", null);
+		game.saveExtensionConfig("虚界", "onlyThisPack", false);
+	}
+	if (typeof ui.updateCharacterPackMenu === "function") {
+		try {
+			ui.updateCharacterPackMenu();
+		} catch {}
+	}
+	if (askReload && typeof confirm === "function") {
+		const msg = enable
+			? "已开启「只留本扩展武将」（将池仅保留虚界与四海国变），重启游戏后生效。\n是否立即重启？"
+			: "已关闭「只留本扩展武将」并恢复原将池设置，重启游戏后生效。\n是否立即重启？";
+		if (confirm(msg)) {
+			game.reload();
+		}
+	}
+}
+
 let block = {
 	intro: {
 		name: getXuRowHtml("鸣谢名单", "查看 ▼", "closed"),
@@ -453,6 +521,24 @@ let block = {
 			"gold"
 		),
 		clear: true,
+	},
+	onlyThisPack: {
+		name: getXuRowHtml(
+			"只留本扩展武将",
+			lib.config.extension_虚界_onlyThisPack ? "开启" : "关闭",
+			lib.config.extension_虚界_onlyThisPack ? "open" : "closed"
+		),
+		intro: "开启后，将池仅保留虚界扩展的武将（虚界主包与「四海国变」），并自动备份原已开启的武将包；关闭后自动恢复原将池设置（重启游戏后生效）。",
+		clear: true,
+		update: function () {
+			const enabled = Boolean(lib.config.extension_虚界_onlyThisPack);
+			this.innerHTML = getXuRowHtml("只留本扩展武将", enabled ? "开启" : "关闭", enabled ? "open" : "closed");
+		},
+		onclick: function () {
+			const next = !Boolean(lib.config.extension_虚界_onlyThisPack);
+			this.innerHTML = getXuRowHtml("只留本扩展武将", next ? "开启" : "关闭", next ? "open" : "closed");
+			applyXuOnlyThisPack(next, true);
+		},
 	},
 	hotUpdate: {
 		name: getXuRowHtml(

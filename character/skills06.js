@@ -4704,7 +4704,7 @@ export default {
 		forceDie: true,
 		derivation: ["xu_fenglao", "xu_fenglin"],
 		global: ["xu_feili_give", "xu_feili_club_tao"],
-		group: ["xu_feili_after", "xu_feili_healer_track"],
+		group: ["xu_feili_after", "xu_feili_healer_track", "xu_feili_club_tao_extra"],
 		mark: true,
 		marktext: "废",
 		intro: {
@@ -5387,7 +5387,23 @@ export default {
 			order: 8.5,
 			result: {
 				target(player, target) {
-					if (get.attitude(player, target) >= 0) return -10;
+					const att = get.attitude(player, target);
+					if (att > 0) {
+						const clubCards = player.getCards("hes", c => get.suit(c, player) === "club");
+						if (!clubCards.length) return -10;
+						const handClubs = clubCards.filter(c => get.position(c) === "h").length;
+						const nextOut = (target.storage.xu_feili_dyingOutCount || 0) + 1;
+						// 偶数次脱离濒死获得〖凤临〗并移除〖凤牢〗，收益最高
+						if (nextOut % 2 === 0) {
+							return 6 + Math.min(clubCards.length, 3);
+						}
+						// 奇数次脱离濒死触发随机死亡技并获得〖凤牢〗（由队友选卖血技）
+						if (handClubs >= 1 || clubCards.length >= 2) {
+							return 3.5 + Math.min(clubCards.length - 1, 2) * 0.8;
+						}
+						return 2.5;
+					}
+					if (att === 0) return 0;
 					let base = -Math.max(2, target.hp * 2);
 					// 若目标阵营持有较多【桃】或♣牌，且其体力较低，慎防白送死亡技+〖凤牢〗/〖凤临〗
 					const allySaves = game.countPlayer(cur => {
@@ -5412,6 +5428,7 @@ export default {
 		audio: "xu_feili",
 		enable: "chooseToUse",
 		position: "hes",
+		complexCard: true,
 		filter(event, player) {
 			if (event.type !== "dying" || !event.dying) return false;
 			const dying = event.dying;
@@ -5422,6 +5439,13 @@ export default {
 		filterCard(card, player) {
 			return get.suit(card, player) === "club";
 		},
+		selectCard() {
+			const evt = _status.event;
+			const dying = evt?.dying || evt?.getParent?.("chooseToUse")?.dying;
+			if (!dying) return 1;
+			const maxNeed = Math.max(1, dying.maxHp - dying.hp);
+			return [1, maxNeed];
+		},
 		viewAs: { name: "tao" },
 		viewAsFilter(player) {
 			const event = _status.event;
@@ -5431,13 +5455,37 @@ export default {
 			if (!dying.storage?.xu_feili_clubPeachActive) return false;
 			return player.hasCard(card => get.suit(card, player) === "club", "hes");
 		},
-		prompt: "你可以将一张♣牌当作【桃】对濒死的羊献容使用",
+		async precontent(event, trigger, player) {
+			const res = event.result;
+			if (!res || !Array.isArray(res.cards) || res.cards.length <= 1) return;
+			const extraCards = res.cards.slice(1);
+			res.cards = [res.cards[0]];
+			if (res.card && Array.isArray(res.card.cards)) {
+				res.card.cards = [res.cards[0]];
+			}
+			res._apply_args = Object.assign(res._apply_args || {}, {
+				_xu_feili_extraClubCards: extraCards,
+			});
+		},
+		prompt: "你可以将任意张♣牌当作等量张【桃】对濒死的羊献容使用",
 		check(card) {
 			const me = get.player();
-			const dying = _status.event?.dying;
+			const evt = _status.event;
+			const dying = evt?.dying || evt?.getParent?.("chooseToUse")?.dying;
 			if (!dying || get.attitude(me, dying) <= 0) return 0;
+			const selected = ui.selected.cards?.length || 0;
+			const needToSurvive = Math.max(1, 1 - dying.hp);
+			const val = get.value(card, me);
 			const posPenalty = get.position(card) === "e" ? 1.5 : 0;
-			return 15 - get.value(card, me) - posPenalty;
+			// 尚未达到脱离濒死所需张数时，优先保底救活
+			if (selected < needToSurvive) {
+				return 15 - val - posPenalty;
+			}
+			// 已满足脱离濒死张数后，若目标仍未满血，可顺手将低价值手牌♣一并转化为【桃】多回血
+			if (dying.hp + selected >= dying.maxHp) return 0;
+			if (get.position(card) === "e") return 0;
+			const threshold = me.countCards("h") > me.maxHp ? 7.5 : 6;
+			return threshold - val;
 		},
 		ai: {
 			save: true,
@@ -5456,6 +5504,38 @@ export default {
 					return 2;
 				},
 			},
+		},
+	},
+	xu_feili_club_tao_extra: {
+		forced: true,
+		popup: false,
+		silent: true,
+		forceDie: true,
+		trigger: {
+			global: "useCardAfter",
+		},
+		filter(event, player) {
+			return (
+				Array.isArray(event._xu_feili_extraClubCards) &&
+				event._xu_feili_extraClubCards.length > 0 &&
+				Array.isArray(event.targets) &&
+				event.targets.includes(player)
+			);
+		},
+		async content(event, trigger, player) {
+			const extraCards = trigger._xu_feili_extraClubCards.slice();
+			delete trigger._xu_feili_extraClubCards;
+			const user = trigger.player;
+			if (!user || !user.isIn()) return;
+			for (const card of extraCards) {
+				if (!player.isIn() || !player.isDamaged()) break;
+				if (!user.isIn()) break;
+				if (!user.getCards("hes").includes(card)) continue;
+				if (get.suit(card, user) !== "club") continue;
+				const vcard = { name: "tao", isCard: true };
+				if (!lib.filter.cardEnabled(vcard, user, "forceEnable")) break;
+				await user.useCard(vcard, [card], player, false);
+			}
 		},
 	},
 	xu_fenglao: {
