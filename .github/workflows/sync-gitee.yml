@@ -1,0 +1,50 @@
+name: Sync to Gitee
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate secrets
+        env:
+          GITEE_PRIVATE_KEY: ${{ secrets.GITEE_PRIVATE_KEY }}
+        run: |
+          if [ -z "$GITEE_PRIVATE_KEY" ]; then
+            echo "::error::Missing required GitHub Secret: GITEE_PRIVATE_KEY."
+            exit 1
+          fi
+
+      - name: Configure SSH
+        env:
+          GITEE_PRIVATE_KEY: ${{ secrets.GITEE_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$GITEE_PRIVATE_KEY" > ~/.ssh/id_gitee
+          chmod 600 ~/.ssh/id_gitee
+          ssh-keyscan -t rsa,ecdsa,ed25519 gitee.com >> ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Mirror push to Gitee
+        env:
+          GITEE_REPO: ${{ secrets.GITEE_REPO }}
+          GITEE_BRANCH: ${{ vars.GITEE_BRANCH }}
+        run: |
+          TARGET_REPO="${GITEE_REPO:-dustcang/xujie}"
+          TARGET_BRANCH="${GITEE_BRANCH:-main}"
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/id_gitee -o IdentitiesOnly=yes"
+          git remote add gitee "git@gitee.com:${TARGET_REPO}.git" 2>/dev/null || git remote set-url gitee "git@gitee.com:${TARGET_REPO}.git"
+          git push --force gitee "HEAD:refs/heads/${TARGET_BRANCH}"

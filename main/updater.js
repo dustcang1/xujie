@@ -3,26 +3,31 @@ import { VERSION as localVersion } from "../version.js";
 
 const XU_EXT_DIR = "extension/虚界";
 
+// Gitee 国内镜像仓库配置：填入 "<用户名>/<仓库名>" 后自动启用（例如 "dustcang/xujie"）
+const XU_GITEE_REPO = "dustcang/xujie";
+const XU_GITEE_BRANCH = "main";
+
 const XU_SOURCE_GROUPS = {
-	gitcode: {
-		id: "gitcode",
-		label: "GitCode（国内直连）",
-		repoHint: "dustcang/xujie",
-		nodes: [
-			{
-				name: "GitCode API",
-				buildUrl: (encodedPath, ts) => `https://api.gitcode.com/api/v5/repos/dustcang/xujie/raw/${encodedPath}?ref=main&t=${ts}`,
-			},
-			{
-				name: "GitCode Raw",
-				buildUrl: (encodedPath, ts) => `https://raw.gitcode.com/dustcang/xujie/raw/main/${encodedPath}?t=${ts}`,
-			},
-		],
+	gitee: {
+		id: "gitee",
+		label: "Gitee（国内直连）",
+		repoHint: XU_GITEE_REPO || "待配置（owner/repo）",
+		enabled: Boolean(XU_GITEE_REPO),
+		nodes: XU_GITEE_REPO
+			? [
+					{
+						name: "Gitee Raw",
+						buildUrl: (encodedPath, ts) =>
+							`https://gitee.com/${XU_GITEE_REPO}/raw/${XU_GITEE_BRANCH}/${encodedPath}?t=${ts}`,
+					},
+				]
+			: [],
 	},
 	github: {
 		id: "github",
 		label: "GitHub（镜像加速）",
 		repoHint: "dustcang1/xujie",
+		enabled: true,
 		nodes: [
 			{
 				name: "gh-proxy",
@@ -38,13 +43,52 @@ const XU_SOURCE_GROUPS = {
 				name: "GitHub 直连",
 				buildUrl: (encodedPath, ts) => `https://raw.githubusercontent.com/dustcang1/xujie/main/${encodedPath}?t=${ts}`,
 			},
+			{
+				name: "jsDelivr",
+				buildUrl: (encodedPath, ts) => `https://cdn.jsdelivr.net/gh/dustcang1/xujie@main/${encodedPath}?t=${ts}`,
+			},
+			{
+				name: "jsDelivr Fastly",
+				buildUrl: (encodedPath, ts) => `https://fastly.jsdelivr.net/gh/dustcang1/xujie@main/${encodedPath}?t=${ts}`,
+			},
+			{
+				name: "jsDelivr GCore",
+				buildUrl: (encodedPath, ts) => `https://gcore.jsdelivr.net/gh/dustcang1/xujie@main/${encodedPath}?t=${ts}`,
+			},
+		],
+	},
+	gitcode: {
+		id: "gitcode",
+		label: "GitCode（备用）",
+		repoHint: "dustcang/xujie",
+		enabled: true,
+		nodes: [
+			{
+				name: "GitCode API",
+				buildUrl: (encodedPath, ts) => `https://api.gitcode.com/api/v5/repos/dustcang/xujie/raw/${encodedPath}?ref=main&t=${ts}`,
+			},
+			{
+				name: "GitCode Raw",
+				buildUrl: (encodedPath, ts) => `https://raw.gitcode.com/dustcang/xujie/raw/main/${encodedPath}?t=${ts}`,
+			},
 		],
 	},
 };
 
+function getEnabledSourceIds(preferredId) {
+	const ids = Object.keys(XU_SOURCE_GROUPS).filter(id => XU_SOURCE_GROUPS[id].enabled !== false);
+	if (preferredId && ids.includes(preferredId)) {
+		return [preferredId, ...ids.filter(id => id !== preferredId)];
+	}
+	return ids;
+}
+
 function getSavedSourceId() {
 	const saved = lib.config?.extension_虚界_updateSource;
-	return saved && XU_SOURCE_GROUPS[saved] ? saved : "gitcode";
+	if (saved && XU_SOURCE_GROUPS[saved]?.enabled !== false && XU_SOURCE_GROUPS[saved]) {
+		return saved;
+	}
+	return XU_SOURCE_GROUPS.gitee.enabled ? "gitee" : "github";
 }
 
 function saveSourceId(id) {
@@ -81,6 +125,58 @@ function formatBytes(bytes) {
 	return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function escapeHtml(str) {
+	return String(str ?? "")
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;");
+}
+
+async function computeSha256Prefix(buf, len = 12) {
+	if (typeof crypto === "undefined" || typeof crypto.subtle?.digest !== "function") return null;
+	const digest = await crypto.subtle.digest("SHA-256", buf);
+	const bytes = new Uint8Array(digest);
+	let hex = "";
+	for (let i = 0; i < bytes.length; i++) {
+		hex += bytes[i].toString(16).padStart(2, "0");
+	}
+	return hex.slice(0, len);
+}
+
+async function validateResponseBytes(relPath, contentType, buf, expectedSize, expectedHash) {
+	const lowerPath = String(relPath || "").toLowerCase();
+	const lowerType = String(contentType || "").toLowerCase();
+	const isHtmlFile = /\.html?$/i.test(lowerPath);
+	const isSvgFile = /\.svg$/i.test(lowerPath);
+
+	if (!isHtmlFile && lowerType.includes("text/html")) {
+		throw new Error("返回 Content-Type 为 text/html 错误页，非目标文件");
+	}
+	if (!isSvgFile && lowerType.includes("image/svg+xml")) {
+		throw new Error("返回 Content-Type 为 image/svg+xml 占位图，非目标文件");
+	}
+	if (buf.byteLength > 0 && (!isHtmlFile || !isSvgFile)) {
+		const head = new TextDecoder("utf-8", { fatal: false }).decode(buf.slice(0, 256)).trimStart().toLowerCase();
+		if (!isHtmlFile && (head.startsWith("<!doctype") || head.startsWith("<html"))) {
+			throw new Error("返回内容为 HTML 错误页，非目标文件");
+		}
+		if (!isSvgFile && (head.startsWith("<svg") || (head.startsWith("<?xml") && head.includes("<svg")))) {
+			throw new Error("返回内容为 SVG 占位图，非目标文件");
+		}
+	}
+	if (expectedSize > 0 && buf.byteLength !== expectedSize) {
+		throw new Error(`文件大小校验失败（期望 ${expectedSize} B，实际 ${buf.byteLength} B）`);
+	}
+	if (expectedHash) {
+		const actualHash = await computeSha256Prefix(buf, expectedHash.length);
+		if (actualHash && actualHash !== expectedHash) {
+			throw new Error(`文件哈希校验失败（期望 ${expectedHash}，实际 ${actualHash}）`);
+		}
+	}
+}
+
 async function fetchWithTimeout(url, timeoutMs = 15000) {
 	const controller = typeof AbortController === "function" ? new AbortController() : null;
 	const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
@@ -99,23 +195,43 @@ async function fetchWithTimeout(url, timeoutMs = 15000) {
 }
 
 async function fetchRemoteManifest(sourceId) {
-	const group = XU_SOURCE_GROUPS[sourceId] || XU_SOURCE_GROUPS.gitcode;
+	const group = XU_SOURCE_GROUPS[sourceId];
+	if (!group || group.enabled === false || !group.nodes.length) {
+		throw new Error(`${group?.label || sourceId} 尚未配置仓库地址`);
+	}
 	let lastErr = null;
 	const ts = Date.now();
 	for (let i = 0; i < group.nodes.length; i++) {
 		const node = group.nodes[i];
 		try {
 			const resp = await fetchWithTimeout(node.buildUrl("manifest.json", ts), 12000);
-			const data = await resp.json();
+			const contentType = resp.headers?.get?.("content-type") || "";
+			const buf = await resp.arrayBuffer();
+			await validateResponseBytes("manifest.json", contentType, buf, 0, "");
+			const data = JSON.parse(new TextDecoder("utf-8").decode(buf));
 			if (!data || typeof data !== "object" || !data.files) {
 				throw new Error("manifest.json 格式无效");
 			}
-			return { manifest: data, activeNodeIdx: i, nodeName: node.name };
+			return { manifest: data, activeSourceId: sourceId, activeNodeIdx: i, nodeName: node.name };
 		} catch (e) {
 			lastErr = e;
 		}
 	}
 	throw lastErr || new Error("无法连接更新服务器");
+}
+
+async function fetchRemoteManifestWithFallback(preferredId) {
+	const order = getEnabledSourceIds(preferredId);
+	const errors = [];
+	for (const sid of order) {
+		try {
+			return await fetchRemoteManifest(sid);
+		} catch (e) {
+			const label = XU_SOURCE_GROUPS[sid]?.label || sid;
+			errors.push(`${label}: ${e?.message || e}`);
+		}
+	}
+	throw new Error(errors.length ? errors.join("；") : "无可用更新源");
 }
 
 async function fetchLocalManifest() {
@@ -129,28 +245,39 @@ async function fetchLocalManifest() {
 	}
 }
 
-async function downloadFileBytes(sourceId, state, relPath) {
-	const group = XU_SOURCE_GROUPS[sourceId] || XU_SOURCE_GROUPS.gitcode;
+async function downloadFileBytes(sourceId, state, itemOrPath) {
+	const item = typeof itemOrPath === "string" ? { path: itemOrPath, size: 0, hash: "" } : itemOrPath || {};
+	const relPath = String(item.path || "");
+	const expectedSize = Number(item.size) || 0;
+	const expectedHash = String(item.hash || "").toLowerCase();
 	const encoded = encodeRelPath(relPath);
-	const order = [state.activeNodeIdx, ...group.nodes.map((_, i) => i).filter(i => i !== state.activeNodeIdx)];
+	const primarySource = state?.activeSourceId && XU_SOURCE_GROUPS[state.activeSourceId]?.enabled !== false ? state.activeSourceId : sourceId;
+	const sourceOrder = getEnabledSourceIds(primarySource);
 	let lastErr = null;
-	for (let attempt = 0; attempt < 2; attempt++) {
-		for (const idx of order) {
+
+	for (const sid of sourceOrder) {
+		const group = XU_SOURCE_GROUPS[sid];
+		if (!group || !group.nodes.length) continue;
+		const startIdx = sid === primarySource && Number.isInteger(state?.activeNodeIdx) ? state.activeNodeIdx : 0;
+		const safeStart = startIdx >= 0 && startIdx < group.nodes.length ? startIdx : 0;
+		const nodeOrder = [safeStart, ...group.nodes.map((_, i) => i).filter(i => i !== safeStart)];
+		for (const idx of nodeOrder) {
 			const node = group.nodes[idx];
-			try {
-				const resp = await fetchWithTimeout(node.buildUrl(encoded, Date.now()), 25000);
-				const buf = await resp.arrayBuffer();
-				// 校验 .js / .json 文件未被镜像返回 HTML 错误页
-				if (/\.(js|json)$/i.test(relPath) && buf.byteLength > 0) {
-					const head = new TextDecoder("utf-8").decode(buf.slice(0, 64)).trimStart().toLowerCase();
-					if (head.startsWith("<!doctype") || head.startsWith("<html")) {
-						throw new Error("返回内容为 HTML 页面，非目标文件");
+			const maxTries = sid === primarySource && idx === safeStart ? 2 : 1;
+			for (let attempt = 0; attempt < maxTries; attempt++) {
+				try {
+					const resp = await fetchWithTimeout(node.buildUrl(encoded, Date.now()), 25000);
+					const contentType = resp.headers?.get?.("content-type") || "";
+					const buf = await resp.arrayBuffer();
+					await validateResponseBytes(relPath, contentType, buf, expectedSize, expectedHash);
+					if (state) {
+						state.activeSourceId = sid;
+						state.activeNodeIdx = idx;
 					}
+					return buf;
+				} catch (e) {
+					lastErr = e;
 				}
-				state.activeNodeIdx = idx;
-				return buf;
-			} catch (e) {
-				lastErr = e;
 			}
 		}
 	}
@@ -261,7 +388,7 @@ function createUpdaterModal() {
 
 	const sourceBar = document.createElement("div");
 	sourceBar.style.cssText =
-		"position:static;display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-shrink:0;box-sizing:border-box;";
+		"position:static;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:10px;flex-shrink:0;box-sizing:border-box;";
 
 	const body = document.createElement("div");
 	body.style.cssText =
@@ -314,10 +441,12 @@ export async function openXuHotUpdater() {
 			const active = group.id === currentSource;
 			const tab = document.createElement("button");
 			tab.type = "button";
-			tab.textContent = group.label;
+			tab.textContent = group.enabled === false ? `${group.label}（待配置）` : group.label;
 			tab.style.cssText = [
 				"position:static",
-				"flex:1",
+				"flex:1 1 118px",
+				"min-width:110px",
+				"white-space:nowrap",
 				"padding:6px 8px",
 				"border-radius:6px",
 				"font-size:12px",
@@ -326,12 +455,14 @@ export async function openXuHotUpdater() {
 				"box-sizing:border-box",
 				active
 					? "background:rgba(92,156,230,0.34);border:1px solid rgba(130,190,255,0.85);color:#fff;font-weight:bold;"
-					: "background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);color:#aaa;",
+					: group.enabled === false
+						? "background:rgba(255,255,255,0.03);border:1px dashed rgba(255,255,255,0.2);color:#777;"
+						: "background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);color:#aaa;",
 			].join(";");
 			tab.addEventListener("click", () => {
 				if (modal.isBusy() || currentSource === group.id) return;
 				currentSource = group.id;
-				saveSourceId(currentSource);
+				if (group.enabled !== false) saveSourceId(currentSource);
 				renderSourceTabs();
 				runCheck();
 			});
@@ -342,18 +473,36 @@ export async function openXuHotUpdater() {
 	const runCheck = async () => {
 		const mySeq = ++checkSeq;
 		const group = XU_SOURCE_GROUPS[currentSource];
-		modal.body.innerHTML = `<div style="position:static;padding:18px 0;text-align:center;color:#9cd1ff;">正在通过 ${group.label} 检查最新版本...</div>`;
 		modal.footer.innerHTML = "";
 		const cancelBtn = makeBtn("关闭", "ghost");
 		cancelBtn.addEventListener("click", modal.close);
 		modal.footer.appendChild(cancelBtn);
 
+		if (!group || group.enabled === false) {
+			modal.body.innerHTML =
+				`<div style="position:static;padding:12px 0;color:#ffd27d;">${escapeHtml(group?.label || currentSource)} 尚未配置仓库地址。</div>` +
+				`<div style="position:static;font-size:12px;color:#aaa;">请在 <code style="position:static;">main/updater.js</code> 中填写 <code style="position:static;">XU_GITEE_REPO</code> 后启用，或点击上方切换其他更新源。</div>`;
+			return;
+		}
+
+		modal.body.innerHTML = `<div style="position:static;padding:18px 0;text-align:center;color:#9cd1ff;">正在通过 ${escapeHtml(group.label)} 检查最新版本...</div>`;
+
 		try {
-			const [localManifest, remoteRes] = await Promise.all([fetchLocalManifest(), fetchRemoteManifest(currentSource)]);
+			const [localManifest, remoteRes] = await Promise.all([
+				fetchLocalManifest(),
+				fetchRemoteManifestWithFallback(currentSource),
+			]);
 			if (mySeq !== checkSeq || !document.getElementById("xu-updater-overlay")) return;
 
+			const usedSource = remoteRes.activeSourceId || currentSource;
+			const usedGroup = XU_SOURCE_GROUPS[usedSource] || group;
+			const switchedNotice =
+				usedSource !== currentSource
+					? `<div style="position:static;margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(255,193,7,0.12);border:1px solid rgba(255,193,7,0.35);font-size:12px;color:#ffd54f;">${escapeHtml(group.label)} 暂不可用，已自动切换至 ${escapeHtml(usedGroup.label)}（${escapeHtml(remoteRes.nodeName)}）</div>`
+					: "";
+
 			const remoteManifest = remoteRes.manifest;
-			const downloadState = { activeNodeIdx: remoteRes.activeNodeIdx };
+			const downloadState = { activeSourceId: usedSource, activeNodeIdx: remoteRes.activeNodeIdx };
 			const curVer = String(localManifest?.version || localVersion || "未知");
 			const newVer = String(remoteManifest.version || "未知");
 			const { changed, totalBytes } = diffManifests(localManifest, remoteManifest);
@@ -363,26 +512,27 @@ export async function openXuHotUpdater() {
 			if (verDiff < 0 || (!changed.length && verDiff === 0)) {
 				modal.body.innerHTML =
 					`<div style="position:static;padding:12px 0;text-align:center;">` +
-					`<div style="position:static;font-size:15px;color:#67c26f;font-weight:bold;margin-bottom:6px;">✓ 当前已是最新版本（v${curVer}）</div>` +
-					`<div style="position:static;font-size:12px;color:#aaa;">更新源：${group.label}（${remoteRes.nodeName}）<br>远端时间：${remoteManifest.updatedAt || "未知"}</div>` +
-					`</div>`;
+					`<div style="position:static;font-size:15px;color:#67c26f;font-weight:bold;margin-bottom:6px;">✓ 当前已是最新版本（v${escapeHtml(curVer)}）</div>` +
+					`<div style="position:static;font-size:12px;color:#aaa;">更新源：${escapeHtml(usedGroup.label)}（${escapeHtml(remoteRes.nodeName)}）<br>远端时间：${escapeHtml(remoteManifest.updatedAt || "未知")}</div>` +
+					`${switchedNotice}</div>`;
 				return;
 			}
 
 			const notesHtml = notes.length
 				? `<div style="position:static;margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,0.06);border-left:2px solid #ffd700;">` +
 					`<div style="position:static;color:#ffd700;font-weight:bold;margin-bottom:4px;">更新说明</div>` +
-					notes.map(line => `<div style="position:static;margin:2px 0;">• ${line}</div>`).join("") +
+					notes.map(line => `<div style="position:static;margin:2px 0;">• ${escapeHtml(line)}</div>`).join("") +
 					`</div>`
 				: "";
 
 			modal.body.innerHTML =
 				`<div style="position:static;display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:6px;background:rgba(92,156,230,0.14);border:1px solid rgba(92,156,230,0.35);">` +
-				`<span style="position:static;">当前：<b style="position:static;color:#fff;">v${curVer}</b></span>` +
+				`<span style="position:static;">当前：<b style="position:static;color:#fff;">v${escapeHtml(curVer)}</b></span>` +
 				`<span style="position:static;color:#ffd700;">→</span>` +
-				`<span style="position:static;">最新：<b style="position:static;color:#67c26f;">v${newVer}</b></span>` +
+				`<span style="position:static;">最新：<b style="position:static;color:#67c26f;">v${escapeHtml(newVer)}</b></span>` +
 				`</div>` +
-				`<div style="position:static;margin-top:8px;font-size:12px;color:#ccc;">增量变更：<b style="position:static;color:#ffd700;">${changed.length}</b> 个文件（约 <b style="position:static;color:#ffd700;">${formatBytes(totalBytes)}</b>） · 节点：${remoteRes.nodeName}</div>` +
+				`<div style="position:static;margin-top:8px;font-size:12px;color:#ccc;">增量变更：<b style="position:static;color:#ffd700;">${changed.length}</b> 个文件（约 <b style="position:static;color:#ffd700;">${formatBytes(totalBytes)}</b>） · 来源：${escapeHtml(usedGroup.label)}（${escapeHtml(remoteRes.nodeName)}）</div>` +
+				switchedNotice +
 				notesHtml;
 
 			modal.footer.innerHTML = "";
@@ -417,7 +567,7 @@ export async function openXuHotUpdater() {
 						if (!item) break;
 						if (fileEl) fileEl.textContent = `正在同步：${item.path}`;
 						try {
-							const bytes = await downloadFileBytes(currentSource, downloadState, item.path);
+							const bytes = await downloadFileBytes(usedSource, downloadState, item);
 							await writeExtFile(item.path, bytes);
 							done++;
 							const pct = total ? Math.round((done / total) * 100) : 100;
@@ -441,7 +591,7 @@ export async function openXuHotUpdater() {
 					if (fileEl) {
 						fileEl.innerHTML = failed
 							.slice(0, 6)
-							.map(f => `<div style="position:static;color:#ff9c9c;">• ${f.path}（${f.err}）</div>`)
+							.map(f => `<div style="position:static;color:#ff9c9c;">• ${escapeHtml(f.path)}（${escapeHtml(f.err)}）</div>`)
 							.join("");
 					}
 					const retryBtn = makeBtn("切源或重试", "ghost");
@@ -474,8 +624,8 @@ export async function openXuHotUpdater() {
 			if (mySeq !== checkSeq || !document.getElementById("xu-updater-overlay")) return;
 			modal.setBusy(false);
 			modal.body.innerHTML =
-				`<div style="position:static;padding:10px 0;color:#ff8a80;">检查更新失败（${group.label}）：${e?.message || e}</div>` +
-				`<div style="position:static;font-size:12px;color:#aaa;">可点击上方切换另一个更新源重试，或确认仓库（${group.repoHint}）已上传 manifest.json。</div>`;
+				`<div style="position:static;padding:10px 0;color:#ff8a80;">所有可用更新源均检查失败：${escapeHtml(e?.message || e)}</div>` +
+				`<div style="position:static;font-size:12px;color:#aaa;">请检查网络连接，或确认仓库已上传 manifest.json 后重试。</div>`;
 		}
 	};
 
@@ -490,16 +640,12 @@ export async function autoCheckXuHotUpdate() {
 		const localManifest = await fetchLocalManifest();
 		if (!localManifest) return;
 		const primary = getSavedSourceId();
-		const order = primary === "github" ? ["github", "gitcode"] : ["gitcode", "github"];
 		let remoteRes = null;
 		let usedSource = primary;
-		for (const sid of order) {
-			try {
-				remoteRes = await fetchRemoteManifest(sid);
-				usedSource = sid;
-				break;
-			} catch {}
-		}
+		try {
+			remoteRes = await fetchRemoteManifestWithFallback(primary);
+			usedSource = remoteRes.activeSourceId || primary;
+		} catch {}
 		if (!remoteRes?.manifest) return;
 
 		const remoteManifest = remoteRes.manifest;
@@ -526,18 +672,18 @@ export async function autoCheckXuHotUpdate() {
 		const notesHtml = notes.length
 			? `<div style="position:static;margin-top:8px;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,0.06);border-left:2px solid #ffd700;">` +
 				`<div style="position:static;color:#ffd700;font-weight:bold;margin-bottom:4px;">更新内容</div>` +
-				notes.map(line => `<div style="position:static;margin:2px 0;">• ${line}</div>`).join("") +
+				notes.map(line => `<div style="position:static;margin:2px 0;">• ${escapeHtml(line)}</div>`).join("") +
 				`</div>`
 			: "";
 
 		modal.body.innerHTML =
 			`<div style="position:static;font-size:14px;color:#ffd700;font-weight:bold;margin-bottom:8px;">检测到「虚界」有可用热更新！</div>` +
 			`<div style="position:static;display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:6px;background:rgba(92,156,230,0.14);border:1px solid rgba(92,156,230,0.35);">` +
-			`<span style="position:static;">当前：<b style="position:static;color:#fff;">v${curVer}</b></span>` +
+			`<span style="position:static;">当前：<b style="position:static;color:#fff;">v${escapeHtml(curVer)}</b></span>` +
 			`<span style="position:static;color:#ffd700;">→</span>` +
-			`<span style="position:static;">最新：<b style="position:static;color:#67c26f;">v${newVer}</b></span>` +
+			`<span style="position:static;">最新：<b style="position:static;color:#67c26f;">v${escapeHtml(newVer)}</b></span>` +
 			`</div>` +
-			`<div style="position:static;margin-top:8px;font-size:12px;color:#ccc;">增量变更：<b style="position:static;color:#ffd700;">${changed.length}</b> 个文件（约 <b style="position:static;color:#ffd700;">${formatBytes(totalBytes)}</b>） · 来源：${group.label}</div>` +
+			`<div style="position:static;margin-top:8px;font-size:12px;color:#ccc;">增量变更：<b style="position:static;color:#ffd700;">${changed.length}</b> 个文件（约 <b style="position:static;color:#ffd700;">${formatBytes(totalBytes)}</b>） · 来源：${escapeHtml(group.label)}</div>` +
 			notesHtml;
 
 		const ignoreBtn = makeBtn("忽略此次", "ghost");
